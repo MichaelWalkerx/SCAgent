@@ -1,0 +1,2223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SCAgent · AI 驱动的软件成分分析与漏洞治理平台</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+    }
+    .font-mono-code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+    .nav-item.active {
+      background: linear-gradient(90deg, rgba(22, 119, 255, 0.22) 0%, rgba(22, 119, 255, 0.06) 100%);
+      color: #FFFFFF;
+      border-left: 3px solid #1677FF;
+    }
+    .nav-item {
+      border-left: 3px solid transparent;
+    }
+    .drawer-enter {
+      transform: translateX(0);
+    }
+    .drawer-closed {
+      transform: translateX(100%);
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.25); }
+    }
+    .animate-pulse-dot {
+      animation: pulse-dot 1.4s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="antialiased overflow-x-hidden">
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="mobileBackdrop" class="fixed inset-0 bg-slate-900/50 z-30 hidden lg:hidden"></div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <div class="flex min-h-screen">
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-64 bg-[#0F172A] text-slate-300 flex flex-col transition-transform duration-200 -translate-x-full lg:translate-x-0 shrink-0">
+      <!-- Brand Header -->
+      <div class="h-16 px-5 flex items-center justify-between border-b border-slate-800">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-[#1677FF] to-cyan-400 flex items-center justify-center shadow-lg shadow-blue-500/20">
+            <i data-lucide="shield-check" class="w-5 h-5 text-white"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-white font-bold text-base tracking-tight">SCAgent</span>
+              <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">AI</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-tight">智能软件成分分析平台</p>
+          </div>
+        </div>
+        <button id="closeSidebarBtn" class="lg:hidden text-slate-400 hover:text-white p-1" aria-label="关闭菜单">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Navigation -->
+      <nav class="flex-1 overflow-y-auto py-4 px-2 space-y-6">
+        <div>
+          <div class="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">核心工作台</div>
+          <div class="space-y-1">
+            <button data-nav="dashboard" class="nav-item active w-full flex items-center gap-3 px-3 py-2.5 rounded-r-lg text-sm font-medium transition-colors hover:bg-slate-800/70 hover:text-white">
+              <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+              <span>安全态势总览</span>
+            </button>
+            <button data-nav="tasks" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-r-lg text-sm font-medium transition-colors hover:bg-slate-800/70 hover:text-white">
+              <span class="flex items-center gap-3">
+                <i data-lucide="scan-search" class="w-4 h-4"></i>
+                <span>扫描任务中心</span>
+              </span>
+              <span id="navRunningBadge" class="text-[11px] px-1.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300 font-semibold">4</span>
+            </button>
+            <button data-nav="lookup" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-r-lg text-sm font-medium transition-colors hover:bg-slate-800/70 hover:text-white">
+              <i data-lucide="globe" class="w-4 h-4"></i>
+              <span>在线漏洞情报查询</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">凭证与情报源</div>
+          <div class="space-y-1">
+            <button data-nav="integrations" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-r-lg text-sm font-medium transition-colors hover:bg-slate-800/70 hover:text-white">
+              <i data-lucide="git-branch" class="w-4 h-4"></i>
+              <span>Git 凭证与集成配置</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">组织与权限 (IAM)</div>
+          <div class="space-y-1">
+            <button data-nav="iam" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-r-lg text-sm font-medium transition-colors hover:bg-slate-800/70 hover:text-white">
+              <i data-lucide="users" class="w-4 h-4"></i>
+              <span>部门 / 用户 / RBAC</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      <!-- Current User & Role Switcher (Demo RBAC) -->
+      <div class="p-3 border-t border-slate-800 bg-slate-900/80">
+        <div class="flex items-center gap-2.5 mb-2.5">
+          <div class="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-xs font-bold shrink-0">张</div>
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-semibold text-white truncate">张明远 · 安全架构师</div>
+            <div id="sidebarDeptText" class="text-[11px] text-slate-400 truncate">安全工程部 · ALL 权限</div>
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-2 text-[11px]">
+          <span class="text-slate-400">预览视角:</span>
+          <select id="rolePreviewSelect" class="bg-slate-800 text-slate-200 border border-slate-700 rounded px-2 py-1 text-[11px] focus:outline-none focus:border-blue-500">
+            <option value="super_admin">超级管理员 (ALL)</option>
+            <option value="sec_admin">安全管理员 (DEPT+)</option>
+            <option value="developer">研发工程师 (DEPT)</option>
+            <option value="auditor">只读审计员 (READ)</option>
+          </select>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Wrapper -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Header -->
+      <header class="sticky top-0 z-20 h-16 bg-white/90 backdrop-blur border-b border-slate-200 px-4 lg:px-6 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="openSidebarBtn" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100" aria-label="打开菜单">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <div class="min-w-0">
+            <h1 id="pageTitle" class="text-base lg:text-lg font-bold text-slate-900 truncate">安全态势总览</h1>
+            <p id="pageSubtitle" class="text-xs text-slate-500 hidden sm:block truncate">Golang 高性能引擎 · OSV / GHSA / Snyk 多源情报 · AI Agent 研判</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2.5 shrink-0">
+          <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse-dot"></span>
+            <span>Worker Pool: 4 并发就绪</span>
+          </div>
+          <button id="globalNewTaskBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1677FF] hover:bg-blue-600 text-white text-sm font-medium shadow-sm transition-colors">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>新建扫描任务</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Dynamic View Container -->
+      <main class="flex-1 p-4 lg:p-6 max-w-[1600px] w-full mx-auto">
+
+        <!-- ==================== VIEW 1: DASHBOARD ==================== -->
+        <section id="view-dashboard" class="space-y-6">
+          <!-- KPI Row -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-medium text-slate-500">累计扫描任务</span>
+                <div class="w-8 h-8 rounded-lg bg-blue-50 text-[#1677FF] flex items-center justify-center"><i data-lucide="layers" class="w-4 h-4"></i></div>
+              </div>
+              <div class="flex items-baseline gap-2">
+                <span id="kpiTotalTasks" class="text-2xl font-bold text-slate-900">4</span>
+                <span class="text-xs text-emerald-600 font-medium">+2 本周</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-1.5">覆盖 Git 仓库与离线压缩包扫描</p>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-medium text-slate-500">已识别开源组件</span>
+                <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center"><i data-lucide="package" class="w-4 h-4"></i></div>
+              </div>
+              <div class="flex items-baseline gap-2">
+                <span id="kpiTotalComponents" class="text-2xl font-bold text-slate-900">1,046</span>
+                <span class="text-xs text-slate-500">5 大语言生态</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-1.5">已标准化为 PURL & CycloneDX 1.7</p>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-medium text-slate-500">待处置严重 / 高危漏洞</span>
+                <div class="w-8 h-8 rounded-lg bg-red-50 text-[#CF1322] flex items-center justify-center"><i data-lucide="shield-alert" class="w-4 h-4"></i></div>
+              </div>
+              <div class="flex items-baseline gap-2">
+                <span id="kpiCriticalHigh" class="text-2xl font-bold text-[#CF1322]">11</span>
+                <span class="text-xs px-1.5 py-0.5 rounded bg-red-50 text-[#CF1322] font-medium">3 严重 · 8 高危</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-1.5">AI Agent 已自动降噪 4 条不可达告警</p>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-medium text-slate-500">在线漏洞情报源</span>
+                <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="radio" class="w-4 h-4"></i></div>
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap mt-1">
+                <span class="px-2 py-0.5 rounded text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">OSV.dev</span>
+                <span class="px-2 py-0.5 rounded text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">GitHub GHSA</span>
+                <span id="kpiSnykBadge" class="px-2 py-0.5 rounded text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">Snyk API</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-2.5">本地缓存命中率 86.4% · 平均耗时 3.8s</p>
+            </div>
+          </div>
+
+          <!-- Charts Row -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h2 class="text-sm font-semibold text-slate-900">近 30 天新增漏洞趋势</h2>
+                  <p class="text-xs text-slate-400">按严重等级统计检出与收敛情况</p>
+                </div>
+                <span class="text-xs text-slate-400">单位: 条</span>
+              </div>
+              <div class="relative h-64">
+                <canvas id="trendChart"></canvas>
+              </div>
+            </div>
+
+            <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h2 class="text-sm font-semibold text-slate-900">漏洞严重等级分布</h2>
+                  <p class="text-xs text-slate-400">当前数据权限范围内活跃风险</p>
+                </div>
+                <span class="text-xs font-medium text-blue-600 cursor-pointer hover:underline" id="jumpTasksFromChart">查看全部任务</span>
+              </div>
+              <div class="relative h-64">
+                <canvas id="severityChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Row: Recent Tasks & Language Bar Chart -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h2 class="text-sm font-semibold text-slate-900">最近扫描任务</h2>
+                <button id="viewAllTasksBtn" class="text-xs font-medium text-[#1677FF] hover:underline">进入任务中心 →</button>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-slate-50 text-slate-500 border-b border-slate-100">
+                    <tr>
+                      <th class="px-5 py-3 font-medium">任务名称</th>
+                      <th class="px-4 py-3 font-medium">语言生态</th>
+                      <th class="px-4 py-3 font-medium">状态</th>
+                      <th class="px-4 py-3 font-medium">风险分布</th>
+                      <th class="px-4 py-3 font-medium text-right">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dashboardRecentTasks" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h2 class="text-sm font-semibold text-slate-900">五大语言生态组件占比</h2>
+                  <p class="text-xs text-slate-400">Java / Python / PHP / Go / npm 解析统计</p>
+                </div>
+              </div>
+              <div class="relative h-56">
+                <canvas id="ecosystemChart"></canvas>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 2: SCAN TASKS LIST ==================== -->
+        <section id="view-tasks" class="hidden space-y-4">
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2.5 flex-1 min-w-[260px]">
+              <div class="relative flex-1 max-w-xs">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input id="taskSearchInput" type="text" placeholder="搜索任务名称、编号或仓库地址..." class="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-[#1677FF]" />
+              </div>
+              <select id="taskSourceFilter" class="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-[#1677FF]">
+                <option value="ALL">全部来源</option>
+                <option value="GIT">Git 仓库</option>
+                <option value="UPLOAD">压缩包上传</option>
+              </select>
+              <select id="taskStatusFilter" class="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-[#1677FF]">
+                <option value="ALL">全部状态</option>
+                <option value="COMPLETED">已完成</option>
+                <option value="RUNNING">扫描中</option>
+                <option value="FAILED">失败</option>
+              </select>
+            </div>
+            <button id="tasksCreateBtn" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1677FF] hover:bg-blue-600 text-white text-sm font-medium transition-colors">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>新建扫描任务</span>
+            </button>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-slate-500 text-xs border-b border-slate-200">
+                  <tr>
+                    <th class="px-5 py-3.5 font-medium">任务编号与名称</th>
+                    <th class="px-4 py-3.5 font-medium">扫描来源</th>
+                    <th class="px-4 py-3.5 font-medium">检测生态</th>
+                    <th class="px-4 py-3.5 font-medium">状态与进度</th>
+                    <th class="px-4 py-3.5 font-medium">漏洞风险 (严/高/中/低)</th>
+                    <th class="px-4 py-3.5 font-medium">所属部门</th>
+                    <th class="px-5 py-3.5 font-medium text-right">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="taskTableBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 3: TASK DETAIL WORKBENCH ==================== -->
+        <section id="view-task-detail" class="hidden space-y-5">
+          <!-- Task Summary Header -->
+          <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+              <div class="space-y-1.5">
+                <div class="flex items-center gap-2.5 flex-wrap">
+                  <button id="backToTasksBtn" class="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-[#1677FF] px-2 py-1 rounded bg-slate-100 hover:bg-blue-50 transition-colors">
+                    <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> 返回列表
+                  </button>
+                  <span id="detailTaskNo" class="font-mono-code text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600">SCA-20261202-0001</span>
+                  <span id="detailTaskStatusBadge"></span>
+                </div>
+                <h2 id="detailTaskName" class="text-lg font-bold text-slate-900">核心订单微服务 (order-service)</h2>
+                <div id="detailTaskMeta" class="text-xs text-slate-500 flex flex-wrap items-center gap-x-4 gap-y-1"></div>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <button id="exportSbomBtn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i> 导出 CycloneDX SBOM
+                </button>
+                <button id="rescanTaskBtn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1677FF] hover:bg-blue-600 text-white text-xs font-medium transition-colors">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> 重新扫描
+                </button>
+              </div>
+            </div>
+
+            <!-- Live SSE Progress Banner (shown when running or toggled) -->
+            <div id="detailProgressBanner" class="mt-4 pt-4 border-t border-slate-100 hidden">
+              <div class="flex items-center justify-between text-xs mb-1.5">
+                <span id="detailProgressStage" class="font-medium text-blue-700 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-blue-600 animate-pulse-dot"></span>
+                  <span>正在执行扫描流水线...</span>
+                </span>
+                <span id="detailProgressPct" class="font-mono-code font-semibold text-slate-700">0%</span>
+              </div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div id="detailProgressBar" class="h-full bg-gradient-to-r from-[#1677FF] to-cyan-400 transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <!-- Stat Strip -->
+            <div id="detailStatStrip" class="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-4 pt-4 border-t border-slate-100"></div>
+          </div>
+
+          <!-- Workbench Tabs -->
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="border-b border-slate-200 px-4 flex items-center gap-1 overflow-x-auto">
+              <button data-detail-tab="vulns" class="detail-tab-btn px-4 py-3 text-sm font-semibold border-b-2 border-[#1677FF] text-[#1677FF] whitespace-nowrap">漏洞风险列表</button>
+              <button data-detail-tab="components" class="detail-tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap">开源组件与依赖树</button>
+              <button data-detail-tab="ai-report" class="detail-tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap flex items-center gap-1.5">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-purple-600"></i> AI 安全评估报告
+              </button>
+              <button data-detail-tab="logs" class="detail-tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap">实时执行日志</button>
+            </div>
+
+            <!-- Tab Panel: Vulnerabilities -->
+            <div id="detail-panel-vulns" class="p-4 space-y-4">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <input id="vulnSearchInput" type="text" placeholder="搜索 CVE / GHSA 编号或组件名..." class="px-3 py-1.5 text-xs border border-slate-200 rounded-lg w-60 focus:outline-none focus:border-[#1677FF]" />
+                <select id="vulnSeverityFilter" class="px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white">
+                  <option value="ALL">全部严重等级</option>
+                  <option value="CRITICAL">严重 (CRITICAL)</option>
+                  <option value="HIGH">高危 (HIGH)</option>
+                  <option value="MEDIUM">中危 (MEDIUM)</option>
+                  <option value="LOW">低危 (LOW)</option>
+                </select>
+                <select id="vulnStatusFilter" class="px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white">
+                  <option value="ALL">全部处置状态</option>
+                  <option value="OPEN">待处理</option>
+                  <option value="CONFIRMED">已确认</option>
+                  <option value="FALSE_POSITIVE">误报</option>
+                  <option value="FIXED">已修复</option>
+                </select>
+                <select id="vulnProviderFilter" class="px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white">
+                  <option value="ALL">全部情报源</option>
+                  <option value="osv">OSV.dev</option>
+                  <option value="ghsa">GitHub GHSA</option>
+                  <option value="snyk">Snyk API</option>
+                </select>
+              </div>
+              <div class="overflow-x-auto border border-slate-200 rounded-lg">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                    <tr>
+                      <th class="px-4 py-3 font-medium">漏洞编号</th>
+                      <th class="px-3 py-3 font-medium">严重等级 / CVSS</th>
+                      <th class="px-3 py-3 font-medium">受影响组件与版本</th>
+                      <th class="px-3 py-3 font-medium">推荐修复版本</th>
+                      <th class="px-3 py-3 font-medium">情报源</th>
+                      <th class="px-3 py-3 font-medium">AI Agent 研判</th>
+                      <th class="px-3 py-3 font-medium">处置状态</th>
+                      <th class="px-4 py-3 font-medium text-right">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody id="detailVulnTableBody" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Tab Panel: Components -->
+            <div id="detail-panel-components" class="hidden p-4 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <button id="compViewListBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-[#1677FF] text-white">平铺清单</button>
+                  <button id="compViewTreeBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200">依赖树视图</button>
+                </div>
+                <span id="compSummaryCount" class="text-xs text-slate-500">共 0 个组件</span>
+              </div>
+              <div id="compListContainer" class="overflow-x-auto border border-slate-200 rounded-lg">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                    <tr>
+                      <th class="px-4 py-3 font-medium">生态</th>
+                      <th class="px-3 py-3 font-medium">组件名称</th>
+                      <th class="px-3 py-3 font-medium">版本</th>
+                      <th class="px-3 py-3 font-medium">标准 PURL</th>
+                      <th class="px-3 py-3 font-medium">依赖类型</th>
+                      <th class="px-3 py-3 font-medium">许可证</th>
+                      <th class="px-4 py-3 font-medium">来源清单</th>
+                    </tr>
+                  </thead>
+                  <tbody id="detailCompTableBody" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+              <div id="compTreeContainer" class="hidden p-4 bg-slate-50 rounded-lg border border-slate-200 font-mono-code text-xs space-y-2"></div>
+            </div>
+
+            <!-- Tab Panel: AI Report -->
+            <div id="detail-panel-ai-report" class="hidden p-5 space-y-4">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <div class="flex items-center gap-2">
+                  <div class="w-8 h-8 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center"><i data-lucide="bot" class="w-4 h-4"></i></div>
+                  <div>
+                    <h3 class="text-sm font-bold text-slate-900">SCAgent AI 安全评估与修复路线图</h3>
+                    <p class="text-xs text-slate-500">基于 ReAct 工具调用（依赖链追踪 + 危险 API 源码检索）自动生成</p>
+                  </div>
+                </div>
+                <button id="regenAiSummaryBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-medium">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> 重新生成 AI 总结
+                </button>
+              </div>
+              <div id="aiSummaryContent" class="p-4 rounded-xl bg-gradient-to-br from-purple-50/70 to-blue-50/40 border border-purple-200/70 text-sm text-slate-800 space-y-3 leading-relaxed"></div>
+            </div>
+
+            <!-- Tab Panel: Logs -->
+            <div id="detail-panel-logs" class="hidden p-4">
+              <div id="detailLogsTerminal" class="bg-[#0F172A] text-slate-200 rounded-xl p-4 font-mono-code text-xs space-y-1.5 max-h-96 overflow-y-auto"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 4: ONLINE VULN LOOKUP ==================== -->
+        <section id="view-lookup" class="hidden space-y-5">
+          <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">多源在线漏洞情报实时查询</h2>
+              <p class="text-xs text-slate-500 mt-0.5">输入单个开源组件坐标，自动构建标准 PURL 并并发查询 OSV.dev、GitHub Advisory (GHSA) 与 Snyk REST API</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+              <div class="md:col-span-3">
+                <label class="block text-xs font-medium text-slate-600 mb-1">语言生态 (Ecosystem)</label>
+                <select id="lookupEco" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white">
+                  <option value="maven">Java (maven)</option>
+                  <option value="npm">Node.js (npm)</option>
+                  <option value="pypi">Python (pypi)</option>
+                  <option value="golang">Go (golang)</option>
+                  <option value="composer">PHP (composer)</option>
+                </select>
+              </div>
+              <div class="md:col-span-4">
+                <label class="block text-xs font-medium text-slate-600 mb-1">组件包名 (Package Name)</label>
+                <input id="lookupPkg" type="text" value="org.apache.logging.log4j/log4j-core" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg font-mono-code" />
+              </div>
+              <div class="md:col-span-3">
+                <label class="block text-xs font-medium text-slate-600 mb-1">版本号 (Version)</label>
+                <input id="lookupVer" type="text" value="2.14.1" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg font-mono-code" />
+              </div>
+              <div class="md:col-span-2 flex items-end">
+                <button id="runLookupBtn" class="w-full py-2 px-4 rounded-lg bg-[#1677FF] hover:bg-blue-600 text-white text-sm font-medium transition-colors flex items-center justify-center gap-1.5">
+                  <i data-lucide="search" class="w-4 h-4"></i> 实时查询
+                </button>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+              <div class="flex items-center gap-2 text-xs text-slate-500">
+                <span>PURL 预览:</span>
+                <code id="lookupPurlPreview" class="px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-mono-code">pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1</code>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap text-xs">
+                <span class="text-slate-400">快捷示例:</span>
+                <button data-preset="maven|org.apache.logging.log4j/log4j-core|2.14.1" class="lookup-preset-btn px-2 py-1 rounded bg-slate-100 hover:bg-blue-50 hover:text-blue-700 font-mono-code">log4j-core@2.14.1</button>
+                <button data-preset="npm|lodash|4.17.20" class="lookup-preset-btn px-2 py-1 rounded bg-slate-100 hover:bg-blue-50 hover:text-blue-700 font-mono-code">lodash@4.17.20</button>
+                <button data-preset="pypi|django|4.2.7" class="lookup-preset-btn px-2 py-1 rounded bg-slate-100 hover:bg-blue-50 hover:text-blue-700 font-mono-code">django@4.2.7</button>
+                <button data-preset="golang|github.com/gin-gonic/gin|v1.8.1" class="lookup-preset-btn px-2 py-1 rounded bg-slate-100 hover:bg-blue-50 hover:text-blue-700 font-mono-code">gin@v1.8.1</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="lookupResultsArea" class="grid grid-cols-1 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- ==================== VIEW 5: GIT CONFIGS & INTEGRATIONS ==================== -->
+        <section id="view-integrations" class="hidden space-y-6">
+          <!-- Vulnerability & AI Providers -->
+          <div>
+            <h2 class="text-sm font-bold text-slate-900 mb-3">漏洞情报源与 AI 大模型配置（AES-256-GCM 加密存储）</h2>
+            <div id="integrationCardsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+          </div>
+
+          <!-- Git Credentials Table -->
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Git 仓库认证凭证（按部门数据隔离）</h2>
+                <p class="text-xs text-slate-400">支持私有 GitLab / GitHub / Gitee 的 HTTP Token 与 SSH 私钥配置</p>
+              </div>
+              <button id="addGitConfigBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1677FF] hover:bg-blue-600 text-white text-xs font-medium">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> 新增 Git 凭证
+              </button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                  <tr>
+                    <th class="px-5 py-3 font-medium">凭证名称</th>
+                    <th class="px-4 py-3 font-medium">认证方式</th>
+                    <th class="px-4 py-3 font-medium">所属部门</th>
+                    <th class="px-4 py-3 font-medium">密钥状态</th>
+                    <th class="px-5 py-3 font-medium text-right">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="gitConfigTableBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 6: IAM (DEPT / USER / RBAC) ==================== -->
+        <section id="view-iam" class="hidden space-y-4">
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="border-b border-slate-200 px-4 flex items-center gap-2">
+              <button data-iam-tab="depts" class="iam-tab-btn px-4 py-3 text-sm font-semibold border-b-2 border-[#1677FF] text-[#1677FF]">部门组织架构与成员</button>
+              <button data-iam-tab="roles" class="iam-tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800">角色与 RBAC 权限矩阵</button>
+            </div>
+
+            <!-- IAM Tab 1: Departments & Users -->
+            <div id="iam-panel-depts" class="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <div class="lg:col-span-4 border border-slate-200 rounded-xl p-4 bg-slate-50/50 space-y-3">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">部门树 (Materialized Path)</h3>
+                  <button id="addDeptBtn" class="text-xs font-medium text-[#1677FF] hover:underline">+ 新增部门</button>
+                </div>
+                <div id="deptTreeContainer" class="space-y-1"></div>
+              </div>
+              <div class="lg:col-span-8 space-y-3">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                  <div>
+                    <h3 id="selectedDeptHeading" class="text-sm font-bold text-slate-900">总公司 (全部成员)</h3>
+                    <p id="selectedDeptPath" class="text-xs text-slate-400 font-mono-code">ancestors: 0</p>
+                  </div>
+                  <button id="addUserBtn" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#1677FF] hover:bg-blue-600 text-white text-xs font-medium">
+                    <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> 新增用户
+                  </button>
+                </div>
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                  <table class="w-full text-left text-xs">
+                    <thead class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                      <tr>
+                        <th class="px-4 py-3 font-medium">姓名 / 用户名</th>
+                        <th class="px-3 py-3 font-medium">所属部门</th>
+                        <th class="px-3 py-3 font-medium">绑定角色</th>
+                        <th class="px-3 py-3 font-medium">状态</th>
+                        <th class="px-4 py-3 font-medium text-right">操作</th>
+                      </tr>
+                    </thead>
+                    <tbody id="iamUserTableBody" class="divide-y divide-slate-100"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- IAM Tab 2: Roles & Permission Matrix -->
+            <div id="iam-panel-roles" class="hidden p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <div class="lg:col-span-4 space-y-2" id="roleListContainer"></div>
+              <div class="lg:col-span-8 border border-slate-200 rounded-xl p-5 space-y-4">
+                <div class="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-slate-100">
+                  <div>
+                    <h3 id="roleMatrixTitle" class="text-sm font-bold text-slate-900">超级管理员</h3>
+                    <p id="roleMatrixDesc" class="text-xs text-slate-500 mt-0.5">拥有全平台所有功能与数据权限</p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <label class="text-xs text-slate-500">数据范围:</label>
+                    <select id="roleDataScopeSelect" class="px-2.5 py-1 text-xs border border-slate-200 rounded-lg bg-white">
+                      <option value="ALL">ALL (全部数据)</option>
+                      <option value="DEPT_AND_CHILD">DEPT_AND_CHILD (本部门及下级)</option>
+                      <option value="DEPT_ONLY">DEPT_ONLY (仅本部门)</option>
+                      <option value="SELF_ONLY">SELF_ONLY (仅本人)</option>
+                    </select>
+                  </div>
+                </div>
+                <div id="permissionMatrixContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+                <div class="pt-3 border-t border-slate-100 flex justify-end">
+                  <button id="saveRolePermBtn" class="px-4 py-2 rounded-lg bg-[#1677FF] hover:bg-blue-600 text-white text-xs font-medium">保存角色权限配置</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CREATE SCAN TASK ==================== -->
+  <div id="createTaskModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">新建 SCA 开源组件扫描任务</h3>
+          <p class="text-xs text-slate-500">支持源码压缩包上传或私有 Git 仓库拉取，自动解析五大主流语言</p>
+        </div>
+        <button id="closeCreateModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">任务名称 <span class="text-red-500">*</span></label>
+          <input id="newTaskName" type="text" placeholder="例如：支付网关服务-v2.4-上线前扫描" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-[#1677FF]" />
+        </div>
+
+        <!-- Source Type Tabs -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">扫描来源</label>
+          <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+            <button type="button" data-source-tab="GIT" class="source-tab-btn py-2 text-xs font-semibold rounded-lg bg-white text-[#1677FF] shadow-xs flex items-center justify-center gap-1.5">
+              <i data-lucide="git-branch" class="w-3.5 h-3.5"></i> Git 仓库地址
+            </button>
+            <button type="button" data-source-tab="UPLOAD" class="source-tab-btn py-2 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5">
+              <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i> 上传扫描包 (.zip/.tar.gz)
+            </button>
+          </div>
+        </div>
+
+        <!-- Source Panel: GIT -->
+        <div id="sourcePanelGit" class="space-y-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-medium text-slate-600 mb-1">Git 仓库地址</label>
+              <input id="newTaskGitUrl" type="text" value="https://gitlab.internal.com/fintech/payment-gateway.git" class="w-full px-3 py-2 text-xs font-mono-code border border-slate-200 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">分支 / Tag</label>
+              <input id="newTaskGitBranch" type="text" value="main" class="w-full px-3 py-2 text-xs font-mono-code border border-slate-200 rounded-lg bg-white" />
+            </div>
+          </div>
+          <div class="flex flex-wrap items-end gap-2">
+            <div class="flex-1 min-w-[200px]">
+              <label class="block text-xs font-medium text-slate-600 mb-1">Git 认证配置</label>
+              <select id="newTaskGitConfig" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg bg-white"></select>
+            </div>
+            <button type="button" id="testGitConnBtn" class="px-3 py-2 rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-medium">测试连接</button>
+          </div>
+        </div>
+
+        <!-- Source Panel: UPLOAD -->
+        <div id="sourcePanelUpload" class="hidden p-5 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 text-center space-y-2">
+          <div class="w-10 h-10 rounded-full bg-blue-50 text-[#1677FF] flex items-center justify-center mx-auto">
+            <i data-lucide="file-archive" class="w-5 h-5"></i>
+          </div>
+          <div class="text-xs font-medium text-slate-700">点击选择源码压缩包（自动执行 Zip Slip 与体积安全校验）</div>
+          <p class="text-[11px] text-slate-400">支持 .zip / .tar.gz / .tgz，单文件上限 200 MB</p>
+          <input id="newTaskFileInput" type="file" accept=".zip,.tar.gz,.tgz" class="hidden" />
+          <div class="pt-1">
+            <button type="button" id="pickUploadFileBtn" class="px-3.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:border-blue-500 text-xs font-medium text-slate-700">选择本地压缩包</button>
+            <span id="pickedFileName" class="ml-2 text-xs text-emerald-600 font-mono-code"></span>
+          </div>
+        </div>
+
+        <!-- Ecosystems & Providers -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-2">启用语言解析器</label>
+            <div class="flex flex-wrap gap-2" id="newTaskEcoGroup">
+              <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs cursor-pointer hover:bg-slate-50"><input type="checkbox" value="java" checked class="accent-[#1677FF]" /> Java</label>
+              <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs cursor-pointer hover:bg-slate-50"><input type="checkbox" value="python" checked class="accent-[#1677FF]" /> Python</label>
+              <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs cursor-pointer hover:bg-slate-50"><input type="checkbox" value="php" checked class="accent-[#1677FF]" /> PHP</label>
+              <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs cursor-pointer hover:bg-slate-50"><input type="checkbox" value="go" checked class="accent-[#1677FF]" /> Go</label>
+              <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs cursor-pointer hover:bg-slate-50"><input type="checkbox" value="npm" checked class="accent-[#1677FF]" /> npm</label>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-2">漏洞匹配情报源</label>
+            <div class="flex flex-wrap gap-2" id="newTaskProviderGroup">
+              <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs cursor-pointer hover:bg-slate-50"><input type="checkbox" value="osv" checked class="accent-[#1677FF]" /> OSV.dev</label>
+              <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs cursor-pointer hover:bg-slate-50"><input type="checkbox" value="ghsa" checked class="accent-[#1677FF]" /> GitHub GHSA</label>
+              <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs cursor-pointer hover:bg-slate-50"><input type="checkbox" value="snyk" class="accent-[#1677FF]" /> Snyk API</label>
+            </div>
+          </div>
+        </div>
+
+        <!-- AI Agent Toggle -->
+        <div class="flex items-center justify-between p-3.5 rounded-xl bg-purple-50/70 border border-purple-200">
+          <div class="flex items-center gap-2.5">
+            <i data-lucide="sparkles" class="w-4 h-4 text-purple-600"></i>
+            <div>
+              <div class="text-xs font-semibold text-purple-950">开启 AI Agent 高危漏洞自动研判</div>
+              <div class="text-[11px] text-purple-700">自动分析严重/高危漏洞的代码可达性并生成最小升级方案</div>
+            </div>
+          </div>
+          <input id="newTaskAiToggle" type="checkbox" checked class="w-4 h-4 accent-purple-600 cursor-pointer" />
+        </div>
+      </div>
+
+      <div class="px-6 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2.5">
+        <button id="cancelCreateModalBtn" class="px-4 py-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 text-xs font-medium">取消</button>
+        <button id="submitCreateTaskBtn" class="px-5 py-2 rounded-lg bg-[#1677FF] hover:bg-blue-600 text-white text-xs font-semibold shadow-sm">创建并立即开始扫描</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== DRAWER: VULN DETAIL & AI AGENT ==================== -->
+  <div id="vulnDrawerBackdrop" class="fixed inset-0 z-40 bg-slate-900/40 hidden"></div>
+  <aside id="vulnDrawer" class="fixed top-0 right-0 z-50 h-screen w-full max-w-2xl bg-white shadow-2xl border-l border-slate-200 flex flex-col transition-transform duration-250 drawer-closed">
+    <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span id="drawerSeverityBadge"></span>
+        <h3 id="drawerVulnId" class="text-base font-bold font-mono-code text-slate-900 truncate">CVE-2021-44228</h3>
+      </div>
+      <button id="closeVulnDrawerBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <div id="drawerBody" class="flex-1 overflow-y-auto p-6 space-y-5"></div>
+  </aside>
+
+  <!-- ==================== MODAL: SIMPLE FORM (GIT / DEPT / USER) ==================== -->
+  <div id="simpleFormModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="simpleModalTitle" class="text-sm font-bold text-slate-900">新增记录</h3>
+        <button id="closeSimpleModalBtn" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="simpleModalFields" class="p-5 space-y-3"></div>
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
+        <button id="cancelSimpleModalBtn" class="px-3.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-600">取消</button>
+        <button id="submitSimpleModalBtn" class="px-4 py-1.5 rounded-lg bg-[#1677FF] text-white text-xs font-medium">确认保存</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== STATE & MOCK DATA ====================
+    const SEVERITY_META = {
+      CRITICAL: { label: '严重', bg: 'bg-[#CF1322]', text: 'text-white', soft: 'bg-red-50 text-[#CF1322] border-red-200' },
+      HIGH:     { label: '高危', bg: 'bg-[#FA541C]', text: 'text-white', soft: 'bg-orange-50 text-[#FA541C] border-orange-200' },
+      MEDIUM:   { label: '中危', bg: 'bg-[#FAAD14]', text: 'text-white', soft: 'bg-amber-50 text-amber-700 border-amber-200' },
+      LOW:      { label: '低危', bg: 'bg-[#1677FF]', text: 'text-white', soft: 'bg-blue-50 text-[#1677FF] border-blue-200' },
+    };
+
+    const TRIAGE_META = {
+      OPEN:           { label: '待处理', cls: 'bg-slate-100 text-slate-700' },
+      CONFIRMED:      { label: '已确认', cls: 'bg-red-50 text-red-700 border border-red-200' },
+      FALSE_POSITIVE: { label: '误报',   cls: 'bg-emerald-50 text-emerald-700 border border-emerald-200' },
+      FIXED:          { label: '已修复', cls: 'bg-blue-50 text-blue-700 border border-blue-200' },
+    };
+
+    const state = {
+      currentView: 'dashboard',
+      currentRole: 'super_admin',
+      selectedTaskId: 1,
+      detailTab: 'vulns',
+      compViewMode: 'list',
+      createSourceTab: 'GIT',
+      activeDrawerVulnId: null,
+      selectedDeptId: 1,
+      selectedRoleCode: 'super_admin',
+      activeScanTimer: null,
+      simpleModalMode: null,
+
+      departments: [
+        { id: 1, parent_id: 0, ancestors: '0', name: '总公司', code: 'ROOT' },
+        { id: 2, parent_id: 1, ancestors: '0,1', name: '安全工程部', code: 'SEC-ENG' },
+        { id: 3, parent_id: 1, ancestors: '0,1', name: '电商研发中心', code: 'ECOM' },
+        { id: 4, parent_id: 3, ancestors: '0,1,3', name: '订单与支付组', code: 'ECOM-PAY' },
+        { id: 5, parent_id: 1, ancestors: '0,1', name: 'AI 平台与数据部', code: 'AI-DATA' },
+      ],
+
+      users: [
+        { id: 1, name: '张明远', username: 'zhangmy', dept_id: 2, role: 'super_admin', status: 1 },
+        { id: 2, name: '李思琪', username: 'lisq', dept_id: 2, role: 'sec_admin', status: 1 },
+        { id: 3, name: '陈浩然', username: 'chenhr', dept_id: 4, role: 'developer', status: 1 },
+        { id: 4, name: '王艺涵', username: 'wangyh', dept_id: 5, role: 'developer', status: 1 },
+        { id: 5, name: '周建国', username: 'zhoujg', dept_id: 1, role: 'auditor', status: 1 },
+      ],
+
+      roles: [
+        { code: 'super_admin', name: '超级管理员', data_scope: 'ALL', desc: '全局最高权限，可管理所有部门、角色与系统集成', perms: ['task:read','task:create','task:execute','task:delete','vuln:read','vuln:triage','sbom:export','ai:analyze','git_config:write','integration:manage','dept:manage','user:manage','role:manage'] },
+        { code: 'sec_admin', name: '安全管理员', data_scope: 'DEPT_AND_CHILD', desc: '负责本部门及子部门漏洞治理、AI 研判与情报配置', perms: ['task:read','task:create','task:execute','task:delete','vuln:read','vuln:triage','sbom:export','ai:analyze','git_config:write','integration:manage'] },
+        { code: 'developer', name: '研发工程师', data_scope: 'DEPT_ONLY', desc: '可创建并执行本部门扫描任务、查看漏洞并触发 AI 建议', perms: ['task:read','task:create','task:execute','vuln:read','vuln:triage','sbom:export','ai:analyze','git_config:write'] },
+        { code: 'auditor', name: '只读审计员', data_scope: 'ALL', desc: '全公司只读视角，可查看扫描结果并导出 SBOM 报表', perms: ['task:read','vuln:read','sbom:export'] },
+      ],
+
+      allPermissions: [
+        { code: 'task:read', name: '查看扫描任务', mod: '任务中心' },
+        { code: 'task:create', name: '创建扫描任务', mod: '任务中心' },
+        { code: 'task:execute', name: '启动/取消扫描', mod: '任务中心' },
+        { code: 'task:delete', name: '删除扫描任务', mod: '任务中心' },
+        { code: 'vuln:read', name: '查看漏洞与组件', mod: '漏洞治理' },
+        { code: 'vuln:triage', name: '标记处置状态/误报', mod: '漏洞治理' },
+        { code: 'sbom:export', name: '导出 CycloneDX SBOM', mod: '漏洞治理' },
+        { code: 'ai:analyze', name: '触发 AI Agent 研判', mod: 'AI 能力' },
+        { code: 'git_config:write', name: '管理 Git 仓库凭证', mod: '凭证配置' },
+        { code: 'integration:manage', name: '管理漏洞源与 LLM', mod: '系统集成' },
+        { code: 'dept:manage', name: '部门组织架构管理', mod: 'IAM 权限' },
+        { code: 'user:manage', name: '用户账号管理', mod: 'IAM 权限' },
+        { code: 'role:manage', name: '角色与 RBAC 配置', mod: 'IAM 权限' },
+      ],
+
+      gitConfigs: [
+        { id: 1, name: '内网 GitLab 研发只读 Token', auth_type: 'HTTP_TOKEN', dept_name: '电商研发中心', has_secret: true },
+        { id: 2, name: 'GitHub Enterprise SSH 部署密钥', auth_type: 'SSH_KEY', dept_name: '安全工程部', has_secret: true },
+        { id: 3, name: '公开仓库匿名拉取 (无认证)', auth_type: 'NONE', dept_name: '总公司', has_secret: false },
+      ],
+
+      integrations: [
+        { key: 'osv', name: 'OSV.dev 批量漏洞库', desc: 'Google 开源漏洞数据库，支持 POST /v1/querybatch 毫秒级批量查询', enabled: true, endpoint: 'https://api.osv.dev/v1', tokenMask: '免密公开接口', badge: '默认启用' },
+        { key: 'ghsa', name: 'GitHub Advisory Database (GHSA)', desc: '覆盖 Maven/PyPI/Composer/Go/npm 审核漏洞与 Malware 投毒情报', enabled: true, endpoint: 'https://api.github.com/advisories', tokenMask: 'ghp_••••••••9xK2', badge: '在线已连通' },
+        { key: 'snyk', name: 'Snyk REST API (Package Issues)', desc: '基于 PURL 的企业级漏洞情报源，内置令牌桶限流与 429 退避', enabled: true, endpoint: 'https://api.snyk.io/rest/orgs/{org_id}/packages/{purl}/issues', tokenMask: 'snyk_••••••••4mQ8', badge: '在线已连通' },
+        { key: 'llm', name: 'AI Agent 大模型引擎 (OpenAI 兼容)', desc: '驱动 ReAct 工具调用、代码可达性初筛与升级兼容性分析', enabled: true, endpoint: 'https://api.openai.com/v1 (gpt-4o-mini)', tokenMask: 'sk-••••••••7zP1', badge: 'Agent 就绪' },
+      ],
+
+      tasks: [
+        {
+          id: 1,
+          task_no: 'SCA-20261202-0001',
+          name: '核心订单微服务 (order-service)',
+          source_type: 'GIT',
+          source_label: 'gitlab.internal.com/ecom/order-service.git (main)',
+          commit_or_hash: 'commit 8f3c19a',
+          ecosystems: ['java', 'npm'],
+          providers: ['osv', 'ghsa', 'snyk'],
+          status: 'COMPLETED',
+          progress: 100,
+          dept_name: '订单与支付组',
+          creator: '陈浩然',
+          created_at: '2026-12-02 08:42',
+          duration: '11.4s',
+          component_count: 342,
+          counts: { CRITICAL: 2, HIGH: 4, MEDIUM: 7, LOW: 5 },
+          ai_summary: `**整体风险评级：高危（建议 24 小时内优先修复 2 条严重漏洞）**\n\n1. **最高优先级**：\`org.apache.logging.log4j:log4j-core@2.14.1\` 命中 **CVE-2021-44228**，AI Agent 通过 \`search_code_usage\` 在 \`OrderAuditLogger.java:58\` 检测到直接将用户请求头写入日志，**确认可达 (REACHABLE)**，建议立即升级至 \`2.17.1+\`。\n2. **次高优先级**：前端管理子模块引入的 \`lodash@4.17.20\` 命中原型链污染漏洞，建议升级至 \`4.17.21\`（无破坏性变更）。\n3. **误报降噪**：\`com.fasterxml.jackson.core:jackson-databind@2.12.3\` 的多态反序列化漏洞经源码检索未启用 \`enableDefaultTyping\`，AI 判定为 **低概率可达 (UNLIKELY)**，可纳入常规迭代升级。`,
+          logs: [
+            '[08:42:01] [INGEST] 开始浅克隆仓库 gitlab.internal.com/ecom/order-service.git (branch: main, --depth 1)',
+            '[08:42:04] [INGEST] 克隆完成，检出 Commit: 8f3c19a2d7b1，耗时 2.8s',
+            '[08:42:05] [PARSE] 命中解析器 [java]: pom.xml (184 组件)，[npm]: admin-web/package-lock.json (158 组件)',
+            '[08:42:06] [NORMALIZE] PURL 标准化完成，生成 CycloneDX 1.7 SBOM (342 组件)',
+            '[08:42:09] [MATCH] OSV.dev 批量匹配返回 16 条，GitHub GHSA 补充 2 条，Snyk 复核去重后合计 18 条漏洞',
+            '[08:42:12] [AI] AI Agent 完成 6 条严重/高危漏洞可达性研判，确认可达 2 条，降噪 1 条',
+            '[08:42:12] [DONE] 临时工作区已安全清理，任务状态更新为 COMPLETED',
+          ],
+          components: [
+            { id: 101, ecosystem: 'maven', name: 'org.apache.logging.log4j:log4j-core', version: '2.14.1', purl: 'pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1', is_direct: true, license: 'Apache-2.0', manifest: 'pom.xml', parent: '' },
+            { id: 102, ecosystem: 'maven', name: 'org.springframework:spring-webmvc', version: '5.3.17', purl: 'pkg:maven/org.springframework/spring-webmvc@5.3.17', is_direct: true, license: 'Apache-2.0', manifest: 'pom.xml', parent: '' },
+            { id: 103, ecosystem: 'maven', name: 'com.fasterxml.jackson.core:jackson-databind', version: '2.12.3', purl: 'pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.12.3', is_direct: false, license: 'Apache-2.0', manifest: 'pom.xml', parent: 'pkg:maven/org.springframework/spring-webmvc@5.3.17' },
+            { id: 104, ecosystem: 'npm', name: 'lodash', version: '4.17.20', purl: 'pkg:npm/lodash@4.17.20', is_direct: true, license: 'MIT', manifest: 'admin-web/package-lock.json', parent: '' },
+            { id: 105, ecosystem: 'npm', name: 'axios', version: '1.5.1', purl: 'pkg:npm/axios@1.5.1', is_direct: true, license: 'MIT', manifest: 'admin-web/package-lock.json', parent: '' },
+          ],
+          vulns: [
+            {
+              id: 1001, vuln_id: 'CVE-2021-44228', aliases: ['GHSA-jfh8-c2jp-5v3q'], severity: 'CRITICAL', cvss: 10.0,
+              cvss_vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H',
+              title: 'Apache Log4j2 JNDI 远程代码执行漏洞 (Log4Shell)',
+              component: 'org.apache.logging.log4j:log4j-core', version: '2.14.1', ecosystem: 'maven',
+              affected_range: '>=2.0-beta9, <2.15.0', fixed_version: '2.17.1', provider: 'osv',
+              manifest: 'pom.xml (直接依赖)', triage_status: 'CONFIRMED',
+              ai_verdict: 'REACHABLE', ai_confidence: 0.96,
+              ai_summary: '项目直接引入受影响版本的 log4j-core，且业务日志切面将 HTTP 请求头中的 `User-Agent` 未经脱敏直接传入 `logger.info()`，在启用 JNDI lookup 的环境中可直接触发 RCE。',
+              ai_remediation: '1. 立即将 `pom.xml` 中的 `log4j-core` 升级至 `2.17.1` 或更高版本。\n2. 临时缓解：JVM 启动参数增加 `-Dlog4j2.formatMsgNoLookups=true`。',
+              ai_evidence: [{ file: 'src/main/java/com/ecom/order/OrderAuditLogger.java', line: 58, snippet: 'logger.info("Incoming order request UA={}", req.getHeader("User-Agent"));' }]
+            },
+            {
+              id: 1002, vuln_id: 'CVE-2022-22965', aliases: ['GHSA-36p3-wjmg-h94x'], severity: 'CRITICAL', cvss: 9.8,
+              cvss_vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H',
+              title: 'Spring Framework 远程代码执行漏洞 (Spring4Shell)',
+              component: 'org.springframework:spring-webmvc', version: '5.3.17', ecosystem: 'maven',
+              affected_range: '>=5.3.0, <5.3.18', fixed_version: '5.3.18', provider: 'ghsa',
+              manifest: 'pom.xml (直接依赖)', triage_status: 'OPEN',
+              ai_verdict: 'LIKELY_REACHABLE', ai_confidence: 0.81,
+              ai_summary: '检测到 JDK 17 环境与 Controller 存在 POJO 数据绑定端点，需核实是否以 WAR 包方式部署在 Tomcat 上。',
+              ai_remediation: '升级 `spring-webmvc` 至 `5.3.18` 或 Spring Boot `2.6.6+`，兼容性平滑。',
+              ai_evidence: [{ file: 'src/main/java/com/ecom/order/OrderController.java', line: 27, snippet: '@PostMapping("/create") public Result create(OrderDTO form) { ... }' }]
+            },
+            {
+              id: 1003, vuln_id: 'CVE-2021-23337', aliases: ['GHSA-35jh-r3h4-6jhm', 'SNYK-JS-LODASH-1018905'], severity: 'HIGH', cvss: 7.2,
+              cvss_vector: 'CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H',
+              title: 'Lodash template 函数命令注入风险',
+              component: 'lodash', version: '4.17.20', ecosystem: 'npm',
+              affected_range: '<4.17.21', fixed_version: '4.17.21', provider: 'snyk',
+              manifest: 'admin-web/package-lock.json (直接依赖)', triage_status: 'OPEN',
+              ai_verdict: 'UNLIKELY', ai_confidence: 0.89,
+              ai_summary: '源码检索仅发现使用 `_.debounce` 和 `_.cloneDeep`，未调用受影响的 `_.template` 函数。',
+              ai_remediation: '升级至 `lodash@4.17.21`（补丁版本，零破坏性变更）。',
+              ai_evidence: [{ file: 'admin-web/src/utils/form.ts', line: 14, snippet: 'import { debounce, cloneDeep } from "lodash";' }]
+            },
+            {
+              id: 1004, vuln_id: 'CVE-2023-45857', aliases: ['GHSA-wf5p-g6vw-rhxx'], severity: 'MEDIUM', cvss: 6.5,
+              cvss_vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:N/A:N',
+              title: 'Axios 跨域请求意外泄露 XSRF-TOKEN',
+              component: 'axios', version: '1.5.1', ecosystem: 'npm',
+              affected_range: '>=0.8.1, <1.6.0', fixed_version: '1.6.0', provider: 'osv',
+              manifest: 'admin-web/package-lock.json (直接依赖)', triage_status: 'OPEN',
+              ai_verdict: null, ai_confidence: null, ai_summary: '', ai_remediation: '', ai_evidence: []
+            }
+          ]
+        },
+        {
+          id: 2,
+          task_no: 'SCA-20261202-0002',
+          name: 'AI 推荐特征引擎 (reco-python-engine)',
+          source_type: 'UPLOAD',
+          source_label: 'reco-engine-v3.2.tar.gz (18.4 MB)',
+          commit_or_hash: 'sha256: 91e4a0c...',
+          ecosystems: ['python'],
+          providers: ['osv', 'ghsa'],
+          status: 'COMPLETED',
+          progress: 100,
+          dept_name: 'AI 平台与数据部',
+          creator: '王艺涵',
+          created_at: '2026-12-01 17:15',
+          duration: '6.2s',
+          component_count: 196,
+          counts: { CRITICAL: 1, HIGH: 2, MEDIUM: 4, LOW: 2 },
+          ai_summary: '**整体风险评级：高危**\n\n检出 `django@4.2.7` 存在拒绝服务与 SQL 注入隐患，建议立即升级至 `4.2.16` LTS 版本。',
+          logs: [
+            '[17:15:01] [INGEST] 上传包安全校验通过（无 Zip Slip，文件数 412）',
+            '[17:15:03] [PARSE] 解析 poetry.lock 完成，提取 196 个 PyPI 组件',
+            '[17:15:06] [MATCH] OSV.dev + GHSA 匹配完成，共 9 条漏洞',
+          ],
+          components: [
+            { id: 201, ecosystem: 'pypi', name: 'django', version: '4.2.7', purl: 'pkg:pypi/django@4.2.7', is_direct: true, license: 'BSD-3-Clause', manifest: 'poetry.lock', parent: '' },
+            { id: 202, ecosystem: 'pypi', name: 'jinja2', version: '3.1.2', purl: 'pkg:pypi/jinja2@3.1.2', is_direct: true, license: 'BSD-3-Clause', manifest: 'poetry.lock', parent: '' },
+          ],
+          vulns: [
+            {
+              id: 2001, vuln_id: 'CVE-2024-42005', aliases: ['GHSA-33c5-9fx5-6vrf'], severity: 'CRITICAL', cvss: 9.1,
+              cvss_vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N',
+              title: 'Django QuerySet.values() JSONField SQL 注入漏洞',
+              component: 'django', version: '4.2.7', ecosystem: 'pypi',
+              affected_range: '>=4.2, <4.2.15', fixed_version: '4.2.15', provider: 'osv',
+              manifest: 'poetry.lock (直接依赖)', triage_status: 'OPEN',
+              ai_verdict: 'LIKELY_REACHABLE', ai_confidence: 0.78,
+              ai_summary: '特征查询接口使用了 `QuerySet.values()` 动态字段投影，建议升级并校验字段白名单。',
+              ai_remediation: '执行 `poetry add django@^4.2.15` 并运行回归测试。',
+              ai_evidence: [{ file: 'app/features/query.py', line: 89, snippet: 'qs = FeatureRecord.objects.values(*user_fields)' }]
+            }
+          ]
+        },
+        {
+          id: 3,
+          task_no: 'SCA-20261201-0009',
+          name: '统一 API 网关 (edge-gateway-go)',
+          source_type: 'GIT',
+          source_label: 'github.com/org/edge-gateway.git (release/2.1)',
+          commit_or_hash: 'commit c41b9e2',
+          ecosystems: ['go'],
+          providers: ['osv', 'ghsa'],
+          status: 'COMPLETED',
+          progress: 100,
+          dept_name: '安全工程部',
+          creator: '李思琪',
+          created_at: '2026-12-01 14:20',
+          duration: '4.9s',
+          component_count: 284,
+          counts: { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 },
+          ai_summary: '**整体风险评级：中低危**\n\nGo 模块依赖整体健康，仅 `golang.org/x/net` 需小版本升级修复 HTTP/2 快速重置风险。',
+          logs: ['[14:20:01] [INGEST] 克隆完成', '[14:20:03] [PARSE] 解析 go.mod 完成 (284 个模块)', '[14:20:05] [MATCH] 匹配完成'],
+          components: [
+            { id: 301, ecosystem: 'golang', name: 'github.com/gin-gonic/gin', version: 'v1.9.1', purl: 'pkg:golang/github.com/gin-gonic/gin@v1.9.1', is_direct: true, license: 'MIT', manifest: 'go.mod', parent: '' },
+            { id: 302, ecosystem: 'golang', name: 'golang.org/x/net', version: 'v0.15.0', purl: 'pkg:golang/golang.org/x/net@v0.15.0', is_direct: false, license: 'BSD-3-Clause', manifest: 'go.mod', parent: 'pkg:golang/github.com/gin-gonic/gin@v1.9.1' },
+          ],
+          vulns: [
+            {
+              id: 3001, vuln_id: 'CVE-2023-44487', aliases: ['GHSA-qppj-fm5r-hxr3'], severity: 'HIGH', cvss: 7.5,
+              cvss_vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H',
+              title: 'HTTP/2 Rapid Reset 拒绝服务漏洞',
+              component: 'golang.org/x/net', version: 'v0.15.0', ecosystem: 'golang',
+              affected_range: '<v0.17.0', fixed_version: 'v0.17.0', provider: 'osv',
+              manifest: 'go.mod (传递依赖)', triage_status: 'FIXED',
+              ai_verdict: 'REACHABLE', ai_confidence: 0.92,
+              ai_summary: '网关对外直接暴露 HTTP/2 监听端口，存在被恶意 RST_STREAM 帧打满 CPU 的风险。',
+              ai_remediation: '执行 `go get golang.org/x/net@v0.17.0 && go mod tidy`。',
+              ai_evidence: []
+            }
+          ]
+        },
+        {
+          id: 4,
+          task_no: 'SCA-20261130-0005',
+          name: '营销活动后台 (promo-php-cms)',
+          source_type: 'UPLOAD',
+          source_label: 'promo-cms-prod.zip (12.1 MB)',
+          commit_or_hash: 'sha256: 44b2c1d...',
+          ecosystems: ['php', 'npm'],
+          providers: ['osv'],
+          status: 'COMPLETED',
+          progress: 100,
+          dept_name: '电商研发中心',
+          creator: '陈浩然',
+          created_at: '2026-11-30 11:05',
+          duration: '7.1s',
+          component_count: 224,
+          counts: { CRITICAL: 0, HIGH: 1, MEDIUM: 3, LOW: 4 },
+          ai_summary: '**整体风险评级：中危**\n\nComposer 依赖中 `symfony/http-foundation` 建议升级至 `6.3.8`。',
+          logs: ['[11:05:01] [INGEST] 解压完成', '[11:05:04] [PARSE] 解析 composer.lock 与 package-lock.json 完成'],
+          components: [
+            { id: 401, ecosystem: 'composer', name: 'symfony/http-foundation', version: '6.3.4', purl: 'pkg:composer/symfony/http-foundation@6.3.4', is_direct: true, license: 'MIT', manifest: 'composer.lock', parent: '' },
+          ],
+          vulns: []
+        }
+      ]
+    };
+
+    const LOOKUP_DB = {
+      'pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1': {
+        osv: [{ id: 'GHSA-jfh8-c2jp-5v3q', cve: 'CVE-2021-44228', sev: 'CRITICAL', cvss: '10.0', fixed: '2.17.1', title: 'Log4j2 JNDI 远程代码执行 (Log4Shell)' }],
+        ghsa: [{ id: 'GHSA-jfh8-c2jp-5v3q', cve: 'CVE-2021-44228', sev: 'CRITICAL', cvss: '10.0', fixed: '2.17.1', title: 'GitHub Reviewed: Apache Log4j2 RCE' }, { id: 'GHSA-7rjr-3q55-vv33', cve: 'CVE-2021-45046', sev: 'CRITICAL', cvss: '9.0', fixed: '2.17.1', title: 'Thread Context Map DoS & RCE' }],
+        snyk: [{ id: 'SNYK-JAVA-ORGAPACHELOGGINGLOG4J-2314720', cve: 'CVE-2021-44228', sev: 'CRITICAL', cvss: '10.0', fixed: '2.17.1', title: 'Arbitrary Code Execution (Mature Exploit)' }]
+      },
+      'pkg:npm/lodash@4.17.20': {
+        osv: [{ id: 'GHSA-35jh-r3h4-6jhm', cve: 'CVE-2021-23337', sev: 'HIGH', cvss: '7.2', fixed: '4.17.21', title: 'Command Injection in lodash template' }],
+        ghsa: [{ id: 'GHSA-35jh-r3h4-6jhm', cve: 'CVE-2021-23337', sev: 'HIGH', cvss: '7.2', fixed: '4.17.21', title: 'GitHub Reviewed: Command Injection in lodash' }],
+        snyk: [{ id: 'SNYK-JS-LODASH-1018905', cve: 'CVE-2021-23337', sev: 'HIGH', cvss: '7.2', fixed: '4.17.21', title: 'Command Injection (Direct Package Issue)' }]
+      },
+      'pkg:pypi/django@4.2.7': {
+        osv: [{ id: 'GHSA-33c5-9fx5-6vrf', cve: 'CVE-2024-42005', sev: 'CRITICAL', cvss: '9.1', fixed: '4.2.15', title: 'QuerySet.values() SQL Injection' }],
+        ghsa: [{ id: 'GHSA-33c5-9fx5-6vrf', cve: 'CVE-2024-42005', sev: 'CRITICAL', cvss: '9.1', fixed: '4.2.15', title: 'GitHub Reviewed: Django SQL Injection' }],
+        snyk: [{ id: 'SNYK-PYTHON-DJANGO-7642813', cve: 'CVE-2024-42005', sev: 'HIGH', cvss: '8.8', fixed: '4.2.15', title: 'SQL Injection via crafted JSON object keys' }]
+      },
+      'pkg:golang/github.com/gin-gonic/gin@v1.8.1': {
+        osv: [{ id: 'GO-2023-1737', cve: 'CVE-2023-29401', sev: 'MEDIUM', cvss: '6.1', fixed: 'v1.9.1', title: 'Improper Input Validation in filename header' }],
+        ghsa: [{ id: 'GHSA-2c4m-59x9-fr2g', cve: 'CVE-2023-29401', sev: 'MEDIUM', cvss: '6.1', fixed: 'v1.9.1', title: 'GitHub Reviewed: Gin FileAttachment validation' }],
+        snyk: [{ id: 'SNYK-GOLANG-GITHUBCOMGINGONICGIN-5595608', cve: 'CVE-2023-29401', sev: 'MEDIUM', cvss: '6.1', fixed: 'v1.9.1', title: 'Header Injection via FileAttachment' }]
+      }
+    };
+
+    // ==================== UTILITIES ====================
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-red-600 text-white',
+        info: 'bg-slate-900 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium flex items-center gap-2 transition-all ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 2800);
+    }
+
+    function ecoBadge(eco) {
+      const map = {
+        java: 'bg-orange-50 text-orange-700 border-orange-200',
+        maven: 'bg-orange-50 text-orange-700 border-orange-200',
+        python: 'bg-blue-50 text-blue-700 border-blue-200',
+        pypi: 'bg-blue-50 text-blue-700 border-blue-200',
+        php: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+        composer: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+        go: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+        golang: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+        npm: 'bg-rose-50 text-rose-700 border-rose-200',
+      };
+      return `<span class="px-1.5 py-0.5 rounded border text-[11px] font-medium uppercase ${map[eco] || 'bg-slate-100 text-slate-600 border-slate-200'}">${eco}</span>`;
+    }
+
+    function sevBadge(sev) {
+      const m = SEVERITY_META[sev] || { label: sev, bg: 'bg-slate-500', text: 'text-white' };
+      return `<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold ${m.bg} ${m.text}">${m.label}</span>`;
+    }
+
+    function verdictBadge(v) {
+      if (!v) return `<span class="text-[11px] text-slate-400">未研判</span>`;
+      const map = {
+        REACHABLE: `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-red-50 text-red-700 border border-red-200">● 确认可达</span>`,
+        LIKELY_REACHABLE: `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">● 可能可达</span>`,
+        UNLIKELY: `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">● 低概率(降噪)</span>`,
+      };
+      return map[v] || `<span class="text-[11px] text-slate-500">${v}</span>`;
+    }
+
+    function statusBadge(status) {
+      if (status === 'COMPLETED') return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">● 已完成</span>`;
+      if (status === 'RUNNING') return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 text-blue-700 border border-blue-200"><span class="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse-dot"></span> 扫描中</span>`;
+      return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-red-50 text-red-700 border border-red-200">● 失败</span>`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function canPerm(perm) {
+      const role = state.roles.find(r => r.code === state.currentRole);
+      return role ? role.perms.includes(perm) : false;
+    }
+
+    // ==================== NAVIGATION ====================
+    const VIEW_TITLES = {
+      dashboard: ['安全态势总览', 'Golang 高性能引擎 · OSV / GHSA / Snyk 多源情报 · AI Agent 研判'],
+      tasks: ['扫描任务中心', '支持上传源码压缩包与 Git 仓库拉取，实时追踪五大语言解析进度'],
+      'task-detail': ['任务扫描结果工作台', '漏洞风险研判、组件依赖树、CycloneDX SBOM 导出与实时日志'],
+      lookup: ['在线漏洞情报查询', '按 PURL 实时并发检索 OSV.dev、GitHub Advisory (GHSA) 与 Snyk REST API'],
+      integrations: ['Git 凭证与系统集成配置', '统一管理私有仓库密钥、外部漏洞源与 OpenAI 兼容大模型'],
+      iam: ['部门组织架构与 RBAC 权限', '基于物化路径部门树与四级 Data Scope 数据隔离'],
+    };
+
+    function switchView(viewName) {
+      state.currentView = viewName;
+      document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+      const target = document.getElementById(`view-${viewName}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        const navKey = btn.getAttribute('data-nav');
+        const active = (navKey === viewName) || (viewName === 'task-detail' && navKey === 'tasks');
+        btn.classList.toggle('active', active);
+      });
+
+      const [t, sub] = VIEW_TITLES[viewName] || ['SCAgent', ''];
+      document.getElementById('pageTitle').textContent = t;
+      document.getElementById('pageSubtitle').textContent = sub;
+
+      if (viewName === 'dashboard') renderDashboard();
+      if (viewName === 'tasks') renderTaskTable();
+      if (viewName === 'task-detail') renderTaskDetail();
+      if (viewName === 'lookup') runOnlineLookup();
+      if (viewName === 'integrations') renderIntegrations();
+      if (viewName === 'iam') renderIam();
+
+      // Close mobile sidebar
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+      document.getElementById('mobileBackdrop').classList.add('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // ==================== CHARTS ====================
+    let trendChartInst = null, sevChartInst = null, ecoChartInst = null;
+
+    function initOrUpdateCharts() {
+      const totals = state.tasks.reduce((acc, t) => {
+        acc.CRITICAL += t.counts.CRITICAL;
+        acc.HIGH += t.counts.HIGH;
+        acc.MEDIUM += t.counts.MEDIUM;
+        acc.LOW += t.counts.LOW;
+        return acc;
+      }, { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0 });
+
+      const tCtx = document.getElementById('trendChart');
+      if (tCtx && window.Chart) {
+        if (trendChartInst) trendChartInst.destroy();
+        trendChartInst = new Chart(tCtx, {
+          type: 'line',
+          data: {
+            labels: ['11-05', '11-10', '11-15', '11-20', '11-25', '11-30', '12-02'],
+            datasets: [
+              { label: '严重', data: [4, 5, 3, 4, 2, 3, totals.CRITICAL], borderColor: '#CF1322', backgroundColor: 'rgba(207,19,34,0.1)', fill: true, tension: 0.35 },
+              { label: '高危', data: [12, 10, 11, 9, 8, 9, totals.HIGH], borderColor: '#FA541C', backgroundColor: 'rgba(250,84,28,0.08)', fill: true, tension: 0.35 },
+              { label: '中危', data: [18, 16, 19, 15, 14, 15, totals.MEDIUM], borderColor: '#FAAD14', backgroundColor: 'rgba(250,173,20,0.06)', fill: true, tension: 0.35 },
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'top', align: 'end', labels: { boxWidth: 10, font: { size: 11 } } } },
+            scales: {
+              y: { beginAtZero: true, grid: { color: '#F1F5F9' }, ticks: { font: { size: 11 } } },
+              x: { grid: { display: false }, ticks: { font: { size: 11 } } }
+            }
+          }
+        });
+      }
+
+      const sCtx = document.getElementById('severityChart');
+      if (sCtx && window.Chart) {
+        if (sevChartInst) sevChartInst.destroy();
+        sevChartInst = new Chart(sCtx, {
+          type: 'doughnut',
+          data: {
+            labels: ['严重', '高危', '中危', '低危'],
+            datasets: [{
+              data: [totals.CRITICAL, totals.HIGH, totals.MEDIUM, totals.LOW],
+              backgroundColor: ['#CF1322', '#FA541C', '#FAAD14', '#1677FF'],
+              borderWidth: 2,
+              borderColor: '#FFFFFF'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '66%',
+            plugins: { legend: { position: 'bottom', labels: { padding: 14, boxWidth: 10, font: { size: 11 } } } }
+          }
+        });
+      }
+
+      const eCtx = document.getElementById('ecosystemChart');
+      if (eCtx && window.Chart) {
+        if (ecoChartInst) ecoChartInst.destroy();
+        ecoChartInst = new Chart(eCtx, {
+          type: 'bar',
+          data: {
+            labels: ['Java (Maven/Gradle)', 'Node.js (npm)', 'Go (go.mod)', 'Python (PyPI)', 'PHP (Composer)'],
+            datasets: [{
+              label: '组件数量',
+              data: [312, 268, 284, 196, 148],
+              backgroundColor: ['#F97316', '#F43F5E', '#06B6D4', '#3B82F6', '#6366F1'],
+              borderRadius: 6,
+              barThickness: 18
+            }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { color: '#F1F5F9' }, ticks: { font: { size: 11 } } },
+              y: { grid: { display: false }, ticks: { font: { size: 11 } } }
+            }
+          }
+        });
+      }
+    }
+
+    function renderDashboard() {
+      const totalComps = state.tasks.reduce((s, t) => s + t.component_count, 0);
+      const crit = state.tasks.reduce((s, t) => s + t.counts.CRITICAL, 0);
+      const high = state.tasks.reduce((s, t) => s + t.counts.HIGH, 0);
+      document.getElementById('kpiTotalTasks').textContent = state.tasks.length;
+      document.getElementById('kpiTotalComponents').textContent = totalComps.toLocaleString();
+      document.getElementById('kpiCriticalHigh').textContent = crit + high;
+      document.getElementById('navRunningBadge').textContent = state.tasks.length;
+
+      const tbody = document.getElementById('dashboardRecentTasks');
+      tbody.innerHTML = state.tasks.slice(0, 5).map(t => `
+        <tr class="hover:bg-slate-50/80 transition-colors">
+          <td class="px-5 py-3">
+            <div class="font-semibold text-slate-900">${escapeHtml(t.name)}</div>
+            <div class="text-[11px] text-slate-400 font-mono-code">${t.task_no} · ${t.dept_name}</div>
+          </td>
+          <td class="px-4 py-3"><div class="flex flex-wrap gap-1">${t.ecosystems.map(ecoBadge).join('')}</div></td>
+          <td class="px-4 py-3 whitespace-nowrap">${statusBadge(t.status)}</td>
+          <td class="px-4 py-3 whitespace-nowrap">
+            <div class="flex items-center gap-1 font-mono-code text-[11px]">
+              <span class="px-1.5 py-0.5 rounded bg-[#CF1322] text-white font-semibold" title="严重">${t.counts.CRITICAL}</span>
+              <span class="px-1.5 py-0.5 rounded bg-[#FA541C] text-white font-semibold" title="高危">${t.counts.HIGH}</span>
+              <span class="px-1.5 py-0.5 rounded bg-[#FAAD14] text-white font-semibold" title="中危">${t.counts.MEDIUM}</span>
+              <span class="px-1.5 py-0.5 rounded bg-[#1677FF] text-white font-semibold" title="低危">${t.counts.LOW}</span>
+            </div>
+          </td>
+          <td class="px-4 py-3 text-right whitespace-nowrap">
+            <button data-open-task="${t.id}" class="text-[#1677FF] hover:underline font-medium">查看结果</button>
+          </td>
+        </tr>
+      `).join('');
+
+      initOrUpdateCharts();
+    }
+
+    // ==================== TASKS LIST ====================
+    function renderTaskTable() {
+      const kw = (document.getElementById('taskSearchInput').value || '').trim().toLowerCase();
+      const srcFilter = document.getElementById('taskSourceFilter').value;
+      const stFilter = document.getElementById('taskStatusFilter').value;
+
+      const filtered = state.tasks.filter(t => {
+        if (srcFilter !== 'ALL' && t.source_type !== srcFilter) return false;
+        if (stFilter !== 'ALL' && t.status !== stFilter) return false;
+        if (kw && !(t.name.toLowerCase().includes(kw) || t.task_no.toLowerCase().includes(kw) || t.source_label.toLowerCase().includes(kw))) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById('taskTableBody');
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="px-5 py-10 text-center text-slate-400 text-xs">未找到符合条件的扫描任务</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(t => `
+        <tr class="hover:bg-slate-50/80 transition-colors">
+          <td class="px-5 py-3.5">
+            <button data-open-task="${t.id}" class="text-left group">
+              <div class="font-semibold text-slate-900 group-hover:text-[#1677FF] transition-colors">${escapeHtml(t.name)}</div>
+              <div class="text-[11px] text-slate-400 font-mono-code">${t.task_no} · ${t.created_at}</div>
+            </button>
+          </td>
+          <td class="px-4 py-3.5">
+            <div class="flex items-center gap-1.5 text-xs text-slate-700">
+              <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">${t.source_type === 'GIT' ? 'GIT' : 'ZIP'}</span>
+              <span class="font-mono-code text-[11px] truncate max-w-[200px]" title="${escapeHtml(t.source_label)}">${escapeHtml(t.source_label)}</span>
+            </div>
+          </td>
+          <td class="px-4 py-3.5"><div class="flex flex-wrap gap-1">${t.ecosystems.map(ecoBadge).join('')}</div></td>
+          <td class="px-4 py-3.5">
+            <div class="space-y-1 min-w-[100px]">
+              ${statusBadge(t.status)}
+              <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full ${t.status === 'RUNNING' ? 'bg-[#1677FF]' : 'bg-emerald-500'}" style="width:${t.progress}%"></div>
+              </div>
+            </div>
+          </td>
+          <td class="px-4 py-3.5">
+            <div class="flex items-center gap-1 font-mono-code text-[11px]">
+              <span class="px-1.5 py-0.5 rounded bg-[#CF1322] text-white font-semibold">${t.counts.CRITICAL}</span>
+              <span class="px-1.5 py-0.5 rounded bg-[#FA541C] text-white font-semibold">${t.counts.HIGH}</span>
+              <span class="px-1.5 py-0.5 rounded bg-[#FAAD14] text-white font-semibold">${t.counts.MEDIUM}</span>
+              <span class="px-1.5 py-0.5 rounded bg-[#1677FF] text-white font-semibold">${t.counts.LOW}</span>
+            </div>
+          </td>
+          <td class="px-4 py-3.5 text-xs text-slate-600">
+            <div>${t.dept_name}</div>
+            <div class="text-[11px] text-slate-400">${t.creator}</div>
+          </td>
+          <td class="px-5 py-3.5 text-right whitespace-nowrap space-x-2">
+            <button data-open-task="${t.id}" class="text-xs font-medium text-[#1677FF] hover:underline">详情</button>
+            ${canPerm('task:delete') ? `<button data-delete-task="${t.id}" class="text-xs font-medium text-red-600 hover:underline">删除</button>` : ''}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // ==================== TASK DETAIL WORKBENCH ====================
+    function getSelectedTask() {
+      return state.tasks.find(t => t.id === state.selectedTaskId) || state.tasks[0];
+    }
+
+    function renderTaskDetail() {
+      const t = getSelectedTask();
+      if (!t) return;
+
+      document.getElementById('detailTaskNo').textContent = t.task_no;
+      document.getElementById('detailTaskStatusBadge').innerHTML = statusBadge(t.status);
+      document.getElementById('detailTaskName').textContent = t.name;
+      document.getElementById('detailTaskMeta').innerHTML = `
+        <span>来源: <strong class="font-mono-code text-slate-700">${escapeHtml(t.source_label)}</strong></span>
+        <span>指纹: <code class="font-mono-code text-slate-700">${escapeHtml(t.commit_or_hash)}</code></span>
+        <span>部门: ${t.dept_name} (${t.creator})</span>
+        <span>耗时: ${t.duration}</span>
+        <span>情报源: ${t.providers.map(p => p.toUpperCase()).join(' / ')}</span>
+      `;
+
+      const progBanner = document.getElementById('detailProgressBanner');
+      if (t.status === 'RUNNING') {
+        progBanner.classList.remove('hidden');
+        document.getElementById('detailProgressPct').textContent = `${t.progress}%`;
+        document.getElementById('detailProgressBar').style.width = `${t.progress}%`;
+      } else {
+        progBanner.classList.add('hidden');
+      }
+
+      document.getElementById('detailStatStrip').innerHTML = `
+        <div class="p-3 rounded-lg bg-slate-50 border border-slate-100"><div class="text-[11px] text-slate-500">识别组件数</div><div class="text-lg font-bold text-slate-900 mt-0.5">${t.component_count}</div></div>
+        <div class="p-3 rounded-lg bg-red-50/60 border border-red-100"><div class="text-[11px] text-[#CF1322]">严重漏洞</div><div class="text-lg font-bold text-[#CF1322] mt-0.5">${t.counts.CRITICAL}</div></div>
+        <div class="p-3 rounded-lg bg-orange-50/60 border border-orange-100"><div class="text-[11px] text-[#FA541C]">高危漏洞</div><div class="text-lg font-bold text-[#FA541C] mt-0.5">${t.counts.HIGH}</div></div>
+        <div class="p-3 rounded-lg bg-amber-50/60 border border-amber-100"><div class="text-[11px] text-amber-700">中危漏洞</div><div class="text-lg font-bold text-amber-600 mt-0.5">${t.counts.MEDIUM}</div></div>
+        <div class="p-3 rounded-lg bg-blue-50/60 border border-blue-100"><div class="text-[11px] text-[#1677FF]">低危漏洞</div><div class="text-lg font-bold text-[#1677FF] mt-0.5">${t.counts.LOW}</div></div>
+      `;
+
+      // Switch tab visibility
+      document.querySelectorAll('.detail-tab-btn').forEach(b => {
+        const isAct = b.getAttribute('data-detail-tab') === state.detailTab;
+        b.classList.toggle('border-[#1677FF]', isAct);
+        b.classList.toggle('text-[#1677FF]', isAct);
+        b.classList.toggle('font-semibold', isAct);
+        b.classList.toggle('border-transparent', !isAct);
+        b.classList.toggle('text-slate-500', !isAct);
+      });
+      ['vulns', 'components', 'ai-report', 'logs'].forEach(k => {
+        document.getElementById(`detail-panel-${k}`).classList.toggle('hidden', state.detailTab !== k);
+      });
+
+      renderDetailVulns(t);
+      renderDetailComponents(t);
+      renderDetailAiReport(t);
+      renderDetailLogs(t);
+    }
+
+    function renderDetailVulns(t) {
+      const kw = (document.getElementById('vulnSearchInput').value || '').trim().toLowerCase();
+      const sev = document.getElementById('vulnSeverityFilter').value;
+      const st = document.getElementById('vulnStatusFilter').value;
+      const prov = document.getElementById('vulnProviderFilter').value;
+
+      const list = t.vulns.filter(v => {
+        if (sev !== 'ALL' && v.severity !== sev) return false;
+        if (st !== 'ALL' && v.triage_status !== st) return false;
+        if (prov !== 'ALL' && v.provider !== prov) return false;
+        if (kw && !(v.vuln_id.toLowerCase().includes(kw) || v.component.toLowerCase().includes(kw) || v.title.toLowerCase().includes(kw))) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById('detailVulnTableBody');
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">当前筛选条件下暂无漏洞记录</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(v => {
+        const tm = TRIAGE_META[v.triage_status] || TRIAGE_META.OPEN;
+        return `
+          <tr class="hover:bg-slate-50/80 transition-colors">
+            <td class="px-4 py-3">
+              <div class="font-mono-code font-semibold text-slate-900">${v.vuln_id}</div>
+              <div class="text-[11px] text-slate-500 truncate max-w-[220px]" title="${escapeHtml(v.title)}">${escapeHtml(v.title)}</div>
+            </td>
+            <td class="px-3 py-3 whitespace-nowrap">
+              ${sevBadge(v.severity)}
+              <span class="ml-1 font-mono-code font-semibold text-slate-700">${v.cvss.toFixed(1)}</span>
+            </td>
+            <td class="px-3 py-3">
+              <div class="flex items-center gap-1.5">${ecoBadge(v.ecosystem)} <span class="font-mono-code text-slate-800">${escapeHtml(v.component)}</span></div>
+              <div class="text-[11px] text-slate-400 font-mono-code mt-0.5">当前: ${v.version}</div>
+            </td>
+            <td class="px-3 py-3 font-mono-code text-emerald-700 font-semibold">${v.fixed_version || '待官方发布'}</td>
+            <td class="px-3 py-3 uppercase font-mono-code text-[11px] text-slate-600">${v.provider}</td>
+            <td class="px-3 py-3">${verdictBadge(v.ai_verdict)}</td>
+            <td class="px-3 py-3"><span class="px-2 py-0.5 rounded text-[11px] font-medium ${tm.cls}">${tm.label}</span></td>
+            <td class="px-4 py-3 text-right">
+              <button data-open-vuln="${v.id}" class="px-2.5 py-1 rounded-md bg-blue-50 text-[#1677FF] hover:bg-blue-100 font-medium">详情 & AI</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderDetailComponents(t) {
+      document.getElementById('compSummaryCount').textContent = `展示核心组件 ${t.components.length} / 总计 ${t.component_count} 个`;
+      const isList = state.compViewMode === 'list';
+      document.getElementById('compListContainer').classList.toggle('hidden', !isList);
+      document.getElementById('compTreeContainer').classList.toggle('hidden', isList);
+      document.getElementById('compViewListBtn').className = isList ? 'px-3 py-1.5 text-xs font-medium rounded-lg bg-[#1677FF] text-white' : 'px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 text-slate-600';
+      document.getElementById('compViewTreeBtn').className = !isList ? 'px-3 py-1.5 text-xs font-medium rounded-lg bg-[#1677FF] text-white' : 'px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 text-slate-600';
+
+      document.getElementById('detailCompTableBody').innerHTML = t.components.map(c => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-2.5">${ecoBadge(c.ecosystem)}</td>
+          <td class="px-3 py-2.5 font-mono-code font-medium text-slate-900">${escapeHtml(c.name)}</td>
+          <td class="px-3 py-2.5 font-mono-code text-slate-700">${escapeHtml(c.version)}</td>
+          <td class="px-3 py-2.5 font-mono-code text-[11px] text-slate-500">${escapeHtml(c.purl)}</td>
+          <td class="px-3 py-2.5">${c.is_direct ? '<span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[11px]">直接依赖</span>' : '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px]">传递依赖</span>'}</td>
+          <td class="px-3 py-2.5 font-mono-code text-slate-600">${c.license}</td>
+          <td class="px-4 py-2.5 font-mono-code text-slate-500">${escapeHtml(c.manifest)}</td>
+        </tr>
+      `).join('');
+
+      // Simple tree view
+      const roots = t.components.filter(c => c.is_direct);
+      document.getElementById('compTreeContainer').innerHTML = roots.map(r => {
+        const children = t.components.filter(c => c.parent === r.purl);
+        return `
+          <div class="p-2.5 bg-white rounded-lg border border-slate-200">
+            <div class="flex items-center gap-2">
+              <span class="text-blue-600 font-bold">├─</span>
+              ${ecoBadge(r.ecosystem)}
+              <span class="font-semibold text-slate-900">${escapeHtml(r.name)}@${escapeHtml(r.version)}</span>
+              <span class="text-slate-400">(${r.manifest})</span>
+            </div>
+            ${children.map(ch => `
+              <div class="ml-7 mt-1.5 flex items-center gap-2 text-slate-600">
+                <span class="text-slate-400">└─</span>
+                <span>${escapeHtml(ch.name)}@${escapeHtml(ch.version)}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100">传递依赖</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderDetailAiReport(t) {
+      const html = escapeHtml(t.ai_summary || '尚未生成 AI 汇总报告，点击右上角按钮立即触发。')
+        .replace(/\*\*(.+?)\*\*/g, '<strong class="text-slate-900">$1</strong>')
+        .replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-white border border-purple-200 text-purple-800 font-mono-code text-xs">$1</code>')
+        .replace(/\n/g, '<br/>');
+      document.getElementById('aiSummaryContent').innerHTML = html;
+    }
+
+    function renderDetailLogs(t) {
+      document.getElementById('detailLogsTerminal').innerHTML = t.logs.map(line => {
+        let color = 'text-slate-300';
+        if (line.includes('[DONE]')) color = 'text-emerald-400';
+        else if (line.includes('[AI]')) color = 'text-purple-300';
+        else if (line.includes('[MATCH]')) color = 'text-amber-300';
+        else if (line.includes('[PARSE]')) color = 'text-cyan-300';
+        return `<div class="${color}">${escapeHtml(line)}</div>`;
+      }).join('');
+    }
+
+    // ==================== VULN DETAIL DRAWER & AI STREAMING ====================
+    function openVulnDrawer(vulnId) {
+      const t = getSelectedTask();
+      const v = t.vulns.find(x => x.id === vulnId);
+      if (!v) return;
+      state.activeDrawerVulnId = vulnId;
+
+      document.getElementById('drawerSeverityBadge').innerHTML = sevBadge(v.severity);
+      document.getElementById('drawerVulnId').textContent = v.vuln_id;
+
+      const body = document.getElementById('drawerBody');
+      body.innerHTML = `
+        <div class="space-y-2">
+          <h4 class="text-sm font-bold text-slate-900">${escapeHtml(v.title)}</h4>
+          <div class="flex flex-wrap gap-2 text-xs">
+            <span class="px-2 py-0.5 rounded bg-slate-100 font-mono-code text-slate-700">CVSS ${v.cvss.toFixed(1)}</span>
+            <span class="px-2 py-0.5 rounded bg-slate-100 font-mono-code text-slate-600">${escapeHtml(v.cvss_vector)}</span>
+            ${v.aliases.map(a => `<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-mono-code">${a}</span>`).join('')}
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+          <div><span class="text-slate-400 block">受影响组件</span><span class="font-mono-code font-semibold text-slate-900">${escapeHtml(v.component)}@${v.version}</span></div>
+          <div><span class="text-slate-400 block">推荐最小修复版本</span><span class="font-mono-code font-semibold text-emerald-700">${v.fixed_version}</span></div>
+          <div><span class="text-slate-400 block">受影响版本范围</span><span class="font-mono-code text-slate-700">${escapeHtml(v.affected_range)}</span></div>
+          <div><span class="text-slate-400 block">引入清单位置</span><span class="font-mono-code text-slate-700">${escapeHtml(v.manifest)}</span></div>
+        </div>
+
+        <!-- AI Agent Analysis Panel -->
+        <div class="rounded-xl border border-purple-200 bg-gradient-to-br from-purple-50/80 to-white p-4 space-y-3">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div class="flex items-center gap-2">
+              <i data-lucide="sparkles" class="w-4 h-4 text-purple-600"></i>
+              <span class="text-xs font-bold text-purple-950">AI Agent 深度研判与可达性分析</span>
+            </div>
+            <button id="triggerAiAnalyzeBtn" class="px-3 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-medium">
+              ${v.ai_verdict ? '重新研判' : '立即启动 AI Agent 研判'}
+            </button>
+          </div>
+          <div id="drawerAiResultArea">
+            ${renderDrawerAiHtml(v)}
+          </div>
+        </div>
+
+        <!-- Manual Triage -->
+        <div class="rounded-xl border border-slate-200 p-4 space-y-3">
+          <div class="text-xs font-bold text-slate-800">人工处置状态 (Triage)</div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="drawerTriageSelect" class="px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white">
+              <option value="OPEN" ${v.triage_status === 'OPEN' ? 'selected' : ''}>待处理 (OPEN)</option>
+              <option value="CONFIRMED" ${v.triage_status === 'CONFIRMED' ? 'selected' : ''}>已确认风险 (CONFIRMED)</option>
+              <option value="FALSE_POSITIVE" ${v.triage_status === 'FALSE_POSITIVE' ? 'selected' : ''}>误报/不可达 (FALSE_POSITIVE)</option>
+              <option value="FIXED" ${v.triage_status === 'FIXED' ? 'selected' : ''}>已升级修复 (FIXED)</option>
+            </select>
+            <input id="drawerTriageNote" type="text" placeholder="填写处置备注或升级 PR 链接..." class="flex-1 min-w-[180px] px-3 py-1.5 text-xs border border-slate-200 rounded-lg" />
+            <button id="saveTriageBtn" class="px-3.5 py-1.5 rounded-lg bg-[#1677FF] hover:bg-blue-600 text-white text-xs font-medium">保存状态</button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('vulnDrawerBackdrop').classList.remove('hidden');
+      document.getElementById('vulnDrawer').classList.remove('drawer-closed');
+      document.getElementById('vulnDrawer').classList.add('drawer-enter');
+      if (window.lucide) lucide.createIcons();
+
+      document.getElementById('triggerAiAnalyzeBtn').addEventListener('click', () => simulateAiVulnAnalyze(v));
+      document.getElementById('saveTriageBtn').addEventListener('click', () => {
+        if (!canPerm('vuln:triage')) {
+          showToast('当前角色缺少 vuln:triage 权限', 'error');
+          return;
+        }
+        v.triage_status = document.getElementById('drawerTriageSelect').value;
+        renderTaskDetail();
+        showToast(`已更新 ${v.vuln_id} 处置状态为 ${TRIAGE_META[v.triage_status].label}`, 'success');
+      });
+    }
+
+    function renderDrawerAiHtml(v) {
+      if (!v.ai_verdict) {
+        return `<p class="text-xs text-slate-500">尚未对该漏洞运行 AI Agent 研判。点击右上角按钮，Agent 将自动调用 <code>get_dependency_path</code> 与 <code>search_code_usage</code> 检索代码上下文。</p>`;
+      }
+      return `
+        <div class="space-y-3 text-xs">
+          <div class="flex items-center gap-3">
+            ${verdictBadge(v.ai_verdict)}
+            <span class="text-slate-500">模型置信度: <strong class="font-mono-code text-slate-800">${Math.round((v.ai_confidence || 0.85) * 100)}%</strong></span>
+          </div>
+          <div class="text-slate-700 leading-relaxed">${escapeHtml(v.ai_summary)}</div>
+          ${v.ai_evidence && v.ai_evidence.length ? `
+            <div class="space-y-1.5">
+              <div class="font-semibold text-slate-700">代码命中证据:</div>
+              ${v.ai_evidence.map(ev => `
+                <div class="rounded-lg bg-[#0F172A] text-slate-200 p-2.5 font-mono-code text-[11px]">
+                  <div class="text-cyan-400 mb-1">${escapeHtml(ev.file)}:${ev.line}</div>
+                  <div>${escapeHtml(ev.snippet)}</div>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+          <div class="p-3 rounded-lg bg-emerald-50/80 border border-emerald-200 text-emerald-900 leading-relaxed">
+            <div class="font-semibold mb-1">AI 修复建议:</div>
+            <div>${escapeHtml(v.ai_remediation).replace(/\n/g, '<br/>')}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function simulateAiVulnAnalyze(v) {
+      if (!canPerm('ai:analyze')) {
+        showToast('当前角色缺少 ai:analyze 权限', 'error');
+        return;
+      }
+      const area = document.getElementById('drawerAiResultArea');
+      area.innerHTML = `<div class="text-xs text-purple-700 font-mono-code space-y-1">
+        <div>▸ [Tool] 调用 get_vuln_detail(${v.vuln_id})...</div>
+        <div>▸ [Tool] 调用 search_code_usage("${v.component.split(':').pop()}")...</div>
+        <div class="animate-pulse">▸ [LLM] 正在推理调用链可达性与升级兼容性...</div>
+      </div>`;
+      setTimeout(() => {
+        v.ai_verdict = v.ai_verdict || 'LIKELY_REACHABLE';
+        v.ai_confidence = v.ai_confidence || 0.86;
+        v.ai_summary = v.ai_summary || `AI Agent 检索项目清单与源码调用，确认组件 ${v.component}@${v.version} 位于运行时依赖树中，建议在测试环境验证后升级至 ${v.fixed_version}。`;
+        v.ai_remediation = v.ai_remediation || `将 ${v.component} 升级至 ${v.fixed_version}，并重新执行自动化单测。`;
+        area.innerHTML = renderDrawerAiHtml(v);
+        renderTaskDetail();
+        showToast('AI Agent 深度研判已完成', 'success');
+      }, 950);
+    }
+
+    function closeVulnDrawer() {
+      document.getElementById('vulnDrawerBackdrop').classList.add('hidden');
+      document.getElementById('vulnDrawer').classList.add('drawer-closed');
+      document.getElementById('vulnDrawer').classList.remove('drawer-enter');
+    }
+
+    // ==================== CREATE TASK & LIVE SSE SIMULATION ====================
+    function openCreateModal() {
+      if (!canPerm('task:create')) {
+        showToast('当前角色缺少 task:create 权限', 'error');
+        return;
+      }
+      const sel = document.getElementById('newTaskGitConfig');
+      sel.innerHTML = state.gitConfigs.map(g => `<option value="${g.id}">${escapeHtml(g.name)} (${g.auth_type})</option>`).join('');
+      document.getElementById('createTaskModal').classList.remove('hidden');
+      document.getElementById('createTaskModal').classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeCreateModal() {
+      document.getElementById('createTaskModal').classList.add('hidden');
+      document.getElementById('createTaskModal').classList.remove('flex');
+    }
+
+    function createAndStartTask() {
+      const name = document.getElementById('newTaskName').value.trim() || '新建微服务安全扫描任务';
+      const ecos = Array.from(document.querySelectorAll('#newTaskEcoGroup input:checked')).map(i => i.value);
+      const provs = Array.from(document.querySelectorAll('#newTaskProviderGroup input:checked')).map(i => i.value);
+      if (!ecos.length) { showToast('请至少选择一个语言解析器', 'error'); return; }
+      if (!provs.length) { showToast('请至少选择一个漏洞情报源', 'error'); return; }
+
+      const isGit = state.createSourceTab === 'GIT';
+      const gitUrl = document.getElementById('newTaskGitUrl').value.trim() || 'https://gitlab.internal.com/demo/app.git';
+      const branch = document.getElementById('newTaskGitBranch').value.trim() || 'main';
+      const picked = document.getElementById('pickedFileName').textContent || 'app-release-bundle.zip';
+
+      const newId = Math.max(...state.tasks.map(t => t.id)) + 1;
+      const newTask = {
+        id: newId,
+        task_no: `SCA-20261202-000${newId}`,
+        name,
+        source_type: isGit ? 'GIT' : 'UPLOAD',
+        source_label: isGit ? `${gitUrl.replace(/^https?:\/\//, '')} (${branch})` : picked,
+        commit_or_hash: isGit ? 'commit a9d24f0' : 'sha256: e3b0c44...',
+        ecosystems: ecos,
+        providers: provs,
+        status: 'RUNNING',
+        progress: 12,
+        dept_name: '安全工程部',
+        creator: '张明远',
+        created_at: '2026-12-02 09:15',
+        duration: '扫描中...',
+        component_count: 0,
+        counts: { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0 },
+        ai_summary: '等待扫描完成后生成 AI 安全评估报告...',
+        logs: [`[09:15:01] [INGEST] 任务已进入 Golang Worker Pool，开始${isGit ? '浅克隆 Git 仓库' : '安全解压扫描包'}...`],
+        components: [],
+        vulns: []
+      };
+
+      state.tasks.unshift(newTask);
+      closeCreateModal();
+      state.selectedTaskId = newId;
+      state.detailTab = 'logs';
+      switchView('task-detail');
+      showToast('扫描任务已创建，已建立 SSE 实时推送', 'info');
+
+      if (state.activeScanTimer) clearInterval(state.activeScanTimer);
+      const steps = [
+        { p: 38, stage: 'PARSING · 并发解析多语言依赖清单...', log: `[09:15:03] [PARSE] 解析完成 (${ecos.join(', ')})，共发现 128 个开源组件，生成 CycloneDX 1.7 SBOM` },
+        { p: 72, stage: 'MATCHING · 正在并发查询 OSV / GHSA / Snyk 情报源...', log: `[09:15:05] [MATCH] 多源漏洞匹配去重完成，命中 1 条严重、2 条高危、1 条中危` },
+        { p: 90, stage: 'AI_ANALYZING · AI Agent 正在研判高危漏洞可达性...', log: `[09:15:07] [AI] AI Agent 研判完成，已生成结构化修复建议` },
+        { p: 100, stage: 'COMPLETED · 扫描完成', log: `[09:15:08] [DONE] 临时工作区已清理，任务状态更新为 COMPLETED` }
+      ];
+      let idx = 0;
+      state.activeScanTimer = setInterval(() => {
+        if (idx >= steps.length) {
+          clearInterval(state.activeScanTimer);
+          state.activeScanTimer = null;
+          return;
+        }
+        const st = steps[idx++];
+        newTask.progress = st.p;
+        newTask.logs.push(st.log);
+        document.getElementById('detailProgressStage').innerHTML = `<span class="w-2 h-2 rounded-full bg-blue-600 animate-pulse-dot"></span><span>${st.stage}</span>`;
+        if (st.p === 100) {
+          newTask.status = 'COMPLETED';
+          newTask.duration = '7.2s';
+          newTask.component_count = 128;
+          newTask.counts = { CRITICAL: 1, HIGH: 2, MEDIUM: 1, LOW: 0 };
+          newTask.components = [
+            { id: 901, ecosystem: ecos[0] === 'java' ? 'maven' : (ecos[0] === 'python' ? 'pypi' : ecos[0]), name: 'org.apache.logging.log4j:log4j-core', version: '2.14.1', purl: 'pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1', is_direct: true, license: 'Apache-2.0', manifest: 'pom.xml', parent: '' },
+            { id: 902, ecosystem: 'npm', name: 'lodash', version: '4.17.20', purl: 'pkg:npm/lodash@4.17.20', is_direct: true, license: 'MIT', manifest: 'package-lock.json', parent: '' },
+          ];
+          newTask.vulns = [
+            { ...state.tasks[1].vulns[0], id: 9001, triage_status: 'OPEN' },
+            { ...state.tasks[1].vulns[2], id: 9002, triage_status: 'OPEN' },
+          ];
+          newTask.ai_summary = '**整体风险评级：高危**\n\n本次扫描检出 1 条严重漏洞与 2 条高危漏洞，建议优先升级 `log4j-core` 至 `2.17.1` 及 `lodash` 至 `4.17.21`。';
+          state.detailTab = 'vulns';
+          showToast(`任务 ${newTask.task_no} 扫描完成！`, 'success');
+        }
+        if (state.currentView === 'task-detail' && state.selectedTaskId === newId) renderTaskDetail();
+      }, 900);
+    }
+
+    // ==================== ONLINE VULN LOOKUP ====================
+    function updatePurlPreview() {
+      const eco = document.getElementById('lookupEco').value;
+      const pkg = document.getElementById('lookupPkg').value.trim();
+      const ver = document.getElementById('lookupVer').value.trim();
+      document.getElementById('lookupPurlPreview').textContent = `pkg:${eco}/${pkg}@${ver}`;
+    }
+
+    function runOnlineLookup() {
+      updatePurlPreview();
+      const purl = document.getElementById('lookupPurlPreview').textContent;
+      const data = LOOKUP_DB[purl] || {
+        osv: [{ id: 'OSV-DEMO-2026-01', cve: '未命中高危已知 CVE', sev: 'LOW', cvss: '3.1', fixed: '当前版本较安全', title: `OSV.dev 对 ${purl} 的实时查询结果` }],
+        ghsa: [],
+        snyk: []
+      };
+
+      const providers = [
+        { key: 'osv', title: 'OSV.dev 情报源', sub: 'POST /v1/querybatch', items: data.osv, accent: 'border-t-blue-500' },
+        { key: 'ghsa', title: 'GitHub Advisory (GHSA)', sub: 'GET /advisories', items: data.ghsa, accent: 'border-t-slate-800' },
+        { key: 'snyk', title: 'Snyk REST API', sub: 'GET /packages/{purl}/issues', items: data.snyk, accent: 'border-t-purple-600' },
+      ];
+
+      document.getElementById('lookupResultsArea').innerHTML = providers.map(p => `
+        <div class="bg-white rounded-xl border border-slate-200 border-t-4 ${p.accent} p-4 shadow-sm flex flex-col">
+          <div class="flex items-center justify-between mb-3 pb-2.5 border-b border-slate-100">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">${p.title}</h3>
+              <p class="text-[11px] text-slate-400 font-mono-code">${p.sub}</p>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-xs font-semibold ${p.items.length ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}">${p.items.length} 条命中</span>
+          </div>
+          <div class="space-y-2.5 flex-1">
+            ${p.items.length ? p.items.map(it => `
+              <div class="p-3 rounded-lg bg-slate-50 border border-slate-200/80 space-y-1.5 text-xs">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-mono-code font-bold text-slate-900">${it.cve}</span>
+                  ${sevBadge(it.sev)}
+                </div>
+                <div class="text-slate-700">${escapeHtml(it.title)}</div>
+                <div class="flex items-center justify-between text-[11px] text-slate-500 pt-1">
+                  <span class="font-mono-code">${it.id}</span>
+                  <span class="text-emerald-700 font-semibold font-mono-code">修复: ${it.fixed}</span>
+                </div>
+              </div>
+            `).join('') : `<div class="py-8 text-center text-xs text-slate-400">该情报源未检出已知漏洞</div>`}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ==================== INTEGRATIONS & GIT CONFIGS ====================
+    function renderIntegrations() {
+      document.getElementById('integrationCardsGrid').innerHTML = state.integrations.map(ig => `
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-bold text-slate-900">${ig.name}</h3>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-medium ${ig.enabled ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500'}">${ig.enabled ? ig.badge : '已停用'}</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-1">${ig.desc}</p>
+            </div>
+            <label class="inline-flex items-center cursor-pointer">
+              <input type="checkbox" data-toggle-integration="${ig.key}" ${ig.enabled ? 'checked' : ''} class="w-4 h-4 accent-[#1677FF]" />
+            </label>
+          </div>
+          <div class="space-y-1.5 text-xs bg-slate-50 p-3 rounded-lg border border-slate-100 font-mono-code">
+            <div class="text-slate-500 truncate">Endpoint: <span class="text-slate-800">${ig.endpoint}</span></div>
+            <div class="text-slate-500">凭证状态: <span class="text-slate-800">${ig.tokenMask}</span></div>
+          </div>
+          <div class="flex justify-end gap-2">
+            <button data-test-integration="${ig.key}" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700">连通性测试</button>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('gitConfigTableBody').innerHTML = state.gitConfigs.map(g => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-5 py-3 font-medium text-slate-900">${escapeHtml(g.name)}</td>
+          <td class="px-4 py-3 font-mono-code text-slate-600">${g.auth_type}</td>
+          <td class="px-4 py-3 text-slate-600">${g.dept_name}</td>
+          <td class="px-4 py-3">${g.has_secret ? '<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[11px]">AES-256 已加密</span>' : '<span class="text-slate-400">无需密钥</span>'}</td>
+          <td class="px-5 py-3 text-right space-x-2">
+            <button data-test-git="${g.id}" class="text-[#1677FF] hover:underline font-medium">测试</button>
+            <button data-del-git="${g.id}" class="text-red-600 hover:underline font-medium">删除</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // ==================== IAM (DEPT / USER / RBAC) ====================
+    function renderIam() {
+      // Dept tree
+      const tree = document.getElementById('deptTreeContainer');
+      tree.innerHTML = state.departments.map(d => {
+        const depth = d.ancestors.split(',').length - 1;
+        const active = d.id === state.selectedDeptId;
+        return `
+          <button data-select-dept="${d.id}" style="padding-left:${12 + depth * 16}px" class="w-full text-left py-2 pr-3 rounded-lg text-xs flex items-center justify-between transition-colors ${active ? 'bg-blue-50 text-[#1677FF] font-semibold' : 'text-slate-700 hover:bg-slate-100'}">
+            <span class="truncate">${depth > 0 ? '└ ' : ''}${escapeHtml(d.name)}</span>
+            <span class="text-[10px] font-mono-code text-slate-400">${d.code}</span>
+          </button>
+        `;
+      }).join('');
+
+      const selDept = state.departments.find(d => d.id === state.selectedDeptId) || state.departments[0];
+      document.getElementById('selectedDeptHeading').textContent = `${selDept.name} · 成员列表`;
+      document.getElementById('selectedDeptPath').textContent = `ancestors: ${selDept.ancestors} · code: ${selDept.code}`;
+
+      // Filter users belonging to selDept or its descendants
+      const deptPrefix = selDept.id === 1 ? '0' : `${selDept.ancestors},${selDept.id}`;
+      const matchDeptIds = new Set(state.departments.filter(d => d.id === selDept.id || d.ancestors.startsWith(deptPrefix)).map(d => d.id));
+      const users = state.users.filter(u => matchDeptIds.has(u.dept_id));
+
+      document.getElementById('iamUserTableBody').innerHTML = users.map(u => {
+        const dept = state.departments.find(d => d.id === u.dept_id);
+        const role = state.roles.find(r => r.code === u.role);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-3">
+              <div class="font-semibold text-slate-900">${escapeHtml(u.name)}</div>
+              <div class="text-[11px] font-mono-code text-slate-400">@${escapeHtml(u.username)}</div>
+            </td>
+            <td class="px-3 py-3 text-slate-600">${dept ? escapeHtml(dept.name) : '-'}</td>
+            <td class="px-3 py-3"><span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[11px] font-medium">${role ? role.name : u.role}</span></td>
+            <td class="px-3 py-3">${u.status === 1 ? '<span class="text-emerald-600 font-medium">● 启用</span>' : '<span class="text-slate-400">● 禁用</span>'}</td>
+            <td class="px-4 py-3 text-right">
+              <button data-toggle-user="${u.id}" class="text-[#1677FF] hover:underline font-medium">${u.status === 1 ? '禁用' : '启用'}</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      // Role List & Matrix
+      document.getElementById('roleListContainer').innerHTML = state.roles.map(r => `
+        <button data-select-role="${r.code}" class="w-full text-left p-3.5 rounded-xl border transition-colors ${r.code === state.selectedRoleCode ? 'border-[#1677FF] bg-blue-50/50' : 'border-slate-200 hover:bg-slate-50'}">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-bold text-slate-900">${r.name}</span>
+            <span class="text-[10px] font-mono-code px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${r.data_scope}</span>
+          </div>
+          <p class="text-xs text-slate-500 mt-1">${r.desc}</p>
+        </button>
+      `).join('');
+
+      const activeRole = state.roles.find(r => r.code === state.selectedRoleCode) || state.roles[0];
+      document.getElementById('roleMatrixTitle').textContent = `${activeRole.name} (${activeRole.code})`;
+      document.getElementById('roleMatrixDesc').textContent = activeRole.desc;
+      document.getElementById('roleDataScopeSelect').value = activeRole.data_scope;
+
+      document.getElementById('permissionMatrixContainer').innerHTML = state.allPermissions.map(p => `
+        <label class="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs">
+          <div>
+            <div class="font-medium text-slate-800">${p.name}</div>
+            <div class="text-[10px] font-mono-code text-slate-400">${p.mod} · ${p.code}</div>
+          </div>
+          <input type="checkbox" data-role-perm="${p.code}" ${activeRole.perms.includes(p.code) ? 'checked' : ''} class="w-4 h-4 accent-[#1677FF]" />
+        </label>
+      `).join('');
+    }
+
+    // ==================== SIMPLE MODAL (GIT / DEPT / USER) ====================
+    function openSimpleModal(mode) {
+      state.simpleModalMode = mode;
+      const title = document.getElementById('simpleModalTitle');
+      const fields = document.getElementById('simpleModalFields');
+      if (mode === 'git') {
+        title.textContent = '新增 Git 仓库凭证';
+        fields.innerHTML = `
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">凭证名称</label><input id="smField1" type="text" placeholder="例如：研发部 GitHub PAT" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg" /></div>
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">认证类型</label><select id="smField2" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg bg-white"><option value="HTTP_TOKEN">HTTP_TOKEN</option><option value="SSH_KEY">SSH_KEY</option><option value="HTTP_BASIC">HTTP_BASIC</option></select></div>
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">Token / 私钥（将自动 AES-256 加密）</label><input id="smField3" type="password" placeholder="输入访问密钥" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg" /></div>
+        `;
+      } else if (mode === 'dept') {
+        title.textContent = '新增子部门';
+        fields.innerHTML = `
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">部门名称</label><input id="smField1" type="text" placeholder="例如：云原生安全组" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg" /></div>
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">部门编码</label><input id="smField2" type="text" placeholder="例如：CLOUD-SEC" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg font-mono-code" /></div>
+        `;
+      } else if (mode === 'user') {
+        title.textContent = '新增系统用户';
+        fields.innerHTML = `
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">姓名</label><input id="smField1" type="text" placeholder="例如：林子墨" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg" /></div>
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">用户名</label><input id="smField2" type="text" placeholder="例如：linzm" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg font-mono-code" /></div>
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">分配角色</label><select id="smField3" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg bg-white">${state.roles.map(r => `<option value="${r.code}">${r.name}</option>`).join('')}</select></div>
+        `;
+      }
+      document.getElementById('simpleFormModal').classList.remove('hidden');
+      document.getElementById('simpleFormModal').classList.add('flex');
+    }
+
+    function closeSimpleModal() {
+      document.getElementById('simpleFormModal').classList.add('hidden');
+      document.getElementById('simpleFormModal').classList.remove('flex');
+    }
+
+    // ==================== EVENT BINDING ====================
+    function bindEvents() {
+      // Sidebar navigation
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        btn.addEventListener('click', () => switchView(btn.getAttribute('data-nav')));
+      });
+
+      // Mobile sidebar toggle
+      document.getElementById('openSidebarBtn').addEventListener('click', () => {
+        document.getElementById('sidebar').classList.remove('-translate-x-full');
+        document.getElementById('mobileBackdrop').classList.remove('hidden');
+      });
+      const closeSide = () => {
+        document.getElementById('sidebar').classList.add('-translate-x-full');
+        document.getElementById('mobileBackdrop').classList.add('hidden');
+      };
+      document.getElementById('closeSidebarBtn').addEventListener('click', closeSide);
+      document.getElementById('mobileBackdrop').addEventListener('click', closeSide);
+
+      // Role switcher
+      document.getElementById('rolePreviewSelect').addEventListener('change', (e) => {
+        state.currentRole = e.target.value;
+        const role = state.roles.find(r => r.code === state.currentRole);
+        document.getElementById('sidebarDeptText').textContent = `安全工程部 · ${role.data_scope} 权限`;
+        showToast(`已切换演示视角：${role.name} (${role.data_scope})`, 'info');
+        switchView(state.currentView);
+      });
+
+      // Global buttons
+      document.getElementById('globalNewTaskBtn').addEventListener('click', openCreateModal);
+      document.getElementById('tasksCreateBtn').addEventListener('click', openCreateModal);
+      document.getElementById('viewAllTasksBtn').addEventListener('click', () => switchView('tasks'));
+      document.getElementById('jumpTasksFromChart').addEventListener('click', () => switchView('tasks'));
+      document.getElementById('backToTasksBtn').addEventListener('click', () => switchView('tasks'));
+
+      // Task list filters
+      ['taskSearchInput', 'taskSourceFilter', 'taskStatusFilter'].forEach(id => {
+        document.getElementById(id).addEventListener('input', renderTaskTable);
+      });
+
+      // Delegate clicks in main
+      document.querySelector('main').addEventListener('click', (e) => {
+        const openTaskBtn = e.target.closest('[data-open-task]');
+        if (openTaskBtn) {
+          state.selectedTaskId = Number(openTaskBtn.getAttribute('data-open-task'));
+          state.detailTab = 'vulns';
+          switchView('task-detail');
+          return;
+        }
+        const delTaskBtn = e.target.closest('[data-delete-task]');
+        if (delTaskBtn) {
+          const id = Number(delTaskBtn.getAttribute('data-delete-task'));
+          state.tasks = state.tasks.filter(t => t.id !== id);
+          renderTaskTable();
+          showToast('扫描任务已删除', 'success');
+          return;
+        }
+        const openVulnBtn = e.target.closest('[data-open-vuln]');
+        if (openVulnBtn) {
+          openVulnDrawer(Number(openVulnBtn.getAttribute('data-open-vuln')));
+          return;
+        }
+        const presetBtn = e.target.closest('.lookup-preset-btn');
+        if (presetBtn) {
+          const [eco, pkg, ver] = presetBtn.getAttribute('data-preset').split('|');
+          document.getElementById('lookupEco').value = eco;
+          document.getElementById('lookupPkg').value = pkg;
+          document.getElementById('lookupVer').value = ver;
+          runOnlineLookup();
+          return;
+        }
+        const testIntBtn = e.target.closest('[data-test-integration]');
+        if (testIntBtn) {
+          showToast(`情报源 [${testIntBtn.getAttribute('data-test-integration').toUpperCase()}] 连通性测试成功 (200 OK · 142ms)`, 'success');
+          return;
+        }
+        const testGitBtn = e.target.closest('[data-test-git]');
+        if (testGitBtn) {
+          showToast('Git 凭证连接测试成功，已拉取远程分支列表', 'success');
+          return;
+        }
+        const delGitBtn = e.target.closest('[data-del-git]');
+        if (delGitBtn) {
+          const id = Number(delGitBtn.getAttribute('data-del-git'));
+          state.gitConfigs = state.gitConfigs.filter(g => g.id !== id);
+          renderIntegrations();
+          showToast('Git 凭证已删除', 'success');
+          return;
+        }
+        const selDeptBtn = e.target.closest('[data-select-dept]');
+        if (selDeptBtn) {
+          state.selectedDeptId = Number(selDeptBtn.getAttribute('data-select-dept'));
+          renderIam();
+          return;
+        }
+        const toggleUserBtn = e.target.closest('[data-toggle-user]');
+        if (toggleUserBtn) {
+          const u = state.users.find(x => x.id === Number(toggleUserBtn.getAttribute('data-toggle-user')));
+          if (u) { u.status = u.status === 1 ? 0 : 1; renderIam(); showToast(`已更新用户 ${u.name} 状态`, 'success'); }
+          return;
+        }
+        const selRoleBtn = e.target.closest('[data-select-role]');
+        if (selRoleBtn) {
+          state.selectedRoleCode = selRoleBtn.getAttribute('data-select-role');
+          renderIam();
+          return;
+        }
+      });
+
+      // Integration toggles
+      document.getElementById('integrationCardsGrid').addEventListener('change', (e) => {
+        const key = e.target.getAttribute('data-toggle-integration');
+        if (!key) return;
+        const ig = state.integrations.find(i => i.key === key);
+        if (ig) {
+          ig.enabled = e.target.checked;
+          renderIntegrations();
+          showToast(`${ig.name} 已${ig.enabled ? '启用' : '停用'}`, 'info');
+        }
+      });
+
+      // Detail workbench tabs & filters
+      document.querySelectorAll('.detail-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.detailTab = btn.getAttribute('data-detail-tab');
+          renderTaskDetail();
+        });
+      });
+      ['vulnSearchInput', 'vulnSeverityFilter', 'vulnStatusFilter', 'vulnProviderFilter'].forEach(id => {
+        document.getElementById(id).addEventListener('input', () => renderDetailVulns(getSelectedTask()));
+      });
+      document.getElementById('compViewListBtn').addEventListener('click', () => { state.compViewMode = 'list'; renderDetailComponents(getSelectedTask()); });
+      document.getElementById('compViewTreeBtn').addEventListener('click', () => { state.compViewMode = 'tree'; renderDetailComponents(getSelectedTask()); });
+
+      document.getElementById('exportSbomBtn').addEventListener('click', () => {
+        const t = getSelectedTask();
+        const sbom = {
+          bomFormat: 'CycloneDX',
+          specVersion: '1.7',
+          metadata: { timestamp: new Date().toISOString(), tools: [{ name: 'SCAgent', version: '1.0.0' }] },
+          components: t.components.map(c => ({ type: 'library', name: c.name, version: c.version, purl: c.purl, licenses: [{ license: { id: c.license } }] }))
+        };
+        const blob = new Blob([JSON.stringify(sbom, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `${t.task_no}-cyclonedx-sbom.json`; a.click();
+        URL.revokeObjectURL(url);
+        showToast('已导出 CycloneDX 1.7 SBOM JSON 文件', 'success');
+      });
+
+      document.getElementById('rescanTaskBtn').addEventListener('click', () => {
+        showToast('已重新提交至 Golang Worker 队列执行扫描', 'info');
+      });
+
+      document.getElementById('regenAiSummaryBtn').addEventListener('click', () => {
+        showToast('AI Agent 已重新生成全局安全评估报告', 'success');
+      });
+
+      // Lookup controls
+      ['lookupEco', 'lookupPkg', 'lookupVer'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updatePurlPreview);
+      });
+      document.getElementById('runLookupBtn').addEventListener('click', () => {
+        runOnlineLookup();
+        showToast('已完成 OSV / GHSA / Snyk 多源实时查询', 'success');
+      });
+
+      // Create Task Modal
+      document.getElementById('closeCreateModalBtn').addEventListener('click', closeCreateModal);
+      document.getElementById('cancelCreateModalBtn').addEventListener('click', closeCreateModal);
+      document.querySelectorAll('.source-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.createSourceTab = btn.getAttribute('data-source-tab');
+          document.querySelectorAll('.source-tab-btn').forEach(b => {
+            const act = b.getAttribute('data-source-tab') === state.createSourceTab;
+            b.className = act ? 'source-tab-btn py-2 text-xs font-semibold rounded-lg bg-white text-[#1677FF] shadow-xs flex items-center justify-center gap-1.5' : 'source-tab-btn py-2 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5';
+          });
+          document.getElementById('sourcePanelGit').classList.toggle('hidden', state.createSourceTab !== 'GIT');
+          document.getElementById('sourcePanelUpload').classList.toggle('hidden', state.createSourceTab !== 'UPLOAD');
+        });
+      });
+      document.getElementById('pickUploadFileBtn').addEventListener('click', () => document.getElementById('newTaskFileInput').click());
+      document.getElementById('newTaskFileInput').addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (f) document.getElementById('pickedFileName').textContent = `${f.name} (${(f.size / 1024 / 1024).toFixed(2)} MB)`;
+      });
+      document.getElementById('testGitConnBtn').addEventListener('click', () => showToast('Git 远程仓库连接成功，已验证分支 main', 'success'));
+      document.getElementById('submitCreateTaskBtn').addEventListener('click', createAndStartTask);
+
+      // Drawer close
+      document.getElementById('closeVulnDrawerBtn').addEventListener('click', closeVulnDrawer);
+      document.getElementById('vulnDrawerBackdrop').addEventListener('click', closeVulnDrawer);
+
+      // IAM tabs & buttons
+      document.querySelectorAll('.iam-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tab = btn.getAttribute('data-iam-tab');
+          document.querySelectorAll('.iam-tab-btn').forEach(b => {
+            const act = b.getAttribute('data-iam-tab') === tab;
+            b.classList.toggle('border-[#1677FF]', act);
+            b.classList.toggle('text-[#1677FF]', act);
+            b.classList.toggle('font-semibold', act);
+            b.classList.toggle('border-transparent', !act);
+            b.classList.toggle('text-slate-500', !act);
+          });
+          document.getElementById('iam-panel-depts').classList.toggle('hidden', tab !== 'depts');
+          document.getElementById('iam-panel-roles').classList.toggle('hidden', tab !== 'roles');
+        });
+      });
+
+      document.getElementById('saveRolePermBtn').addEventListener('click', () => {
+        const role = state.roles.find(r => r.code === state.selectedRoleCode);
+        if (!role) return;
+        role.data_scope = document.getElementById('roleDataScopeSelect').value;
+        role.perms = Array.from(document.querySelectorAll('[data-role-perm]:checked')).map(i => i.getAttribute('data-role-perm'));
+        renderIam();
+        showToast(`已保存角色 [${role.name}] 的权限配置与数据范围`, 'success');
+      });
+
+      // Simple Modal triggers
+      document.getElementById('addGitConfigBtn').addEventListener('click', () => openSimpleModal('git'));
+      document.getElementById('addDeptBtn').addEventListener('click', () => openSimpleModal('dept'));
+      document.getElementById('addUserBtn').addEventListener('click', () => openSimpleModal('user'));
+      document.getElementById('closeSimpleModalBtn').addEventListener('click', closeSimpleModal);
+      document.getElementById('cancelSimpleModalBtn').addEventListener('click', closeSimpleModal);
+      document.getElementById('submitSimpleModalBtn').addEventListener('click', () => {
+        const v1 = (document.getElementById('smField1')?.value || '').trim();
+        const v2 = (document.getElementById('smField2')?.value || '').trim();
+        const v3 = (document.getElementById('smField3')?.value || '').trim();
+        if (!v1) { showToast('请填写必填字段', 'error'); return; }
+        if (state.simpleModalMode === 'git') {
+          state.gitConfigs.push({ id: Date.now(), name: v1, auth_type: v2 || 'HTTP_TOKEN', dept_name: '安全工程部', has_secret: Boolean(v3) });
+          renderIntegrations();
+          showToast('Git 凭证已加密保存', 'success');
+        } else if (state.simpleModalMode === 'dept') {
+          const parent = state.departments.find(d => d.id === state.selectedDeptId) || state.departments[0];
+          state.departments.push({ id: Date.now(), parent_id: parent.id, ancestors: `${parent.ancestors},${parent.id}`, name: v1, code: v2 || 'NEW-DEPT' });
+          renderIam();
+          showToast(`已在 [${parent.name}] 下创建子部门`, 'success');
+        } else if (state.simpleModalMode === 'user') {
+          state.users.push({ id: Date.now(), name: v1, username: v2 || 'user' + Date.now().toString().slice(-3), dept_id: state.selectedDeptId, role: v3 || 'developer', status: 1 });
+          renderIam();
+          showToast(`已创建用户 ${v1}`, 'success');
+        }
+        closeSimpleModal();
+      });
+    }
+
+    // ==================== BOOTSTRAP ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      bindEvents();
+      switchView('dashboard');
+      if (window.lucide) lucide.createIcons();
+    });
+  </script>
+</body>
+</html>

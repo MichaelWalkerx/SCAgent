@@ -1,0 +1,44 @@
+# Secrets and local state
+.env
+.env.*
+!.env.example
+deploy/.env
+data/
+.tools/
+.runtime/
+*.log
+
+# Private keys and credential stores
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+
+# Go
+backend/server
+backend/server.exe
+*.exe
+*.test
+coverage.out
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Generated / local-only project artifacts
+SCAgent-Design-Docs.zip
+frontend/info.md
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

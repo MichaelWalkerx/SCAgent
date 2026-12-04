@@ -1,0 +1,33 @@
+import { useQuery } from '@tanstack/react-query'
+import { Button, List, Table, Tag } from 'antd'
+import { AlertOutlined, ApartmentOutlined, CloudServerOutlined, RadarChartOutlined } from '@ant-design/icons'
+import ReactECharts from 'echarts-for-react'
+import { useNavigate } from 'react-router'
+import { api } from '@/lib/api'
+import { severityColors, severityNames, ecosystemNames, formatTime } from '@/lib/constants'
+import { PageHeading, Panel, QueryState, SeverityTag, StatusTag } from '@/components/common'
+import { Permission } from '@/components/common'
+import { useAuth } from '@/store/auth'
+import type { Dashboard, Integration } from '@/types'
+
+export default function DashboardPage() {
+  const navigate = useNavigate()
+  const canCreate = useAuth((state) => state.permissions.includes('task:create'))
+  const canIntegrate = useAuth((state) => state.permissions.includes('integration:manage'))
+  const overview = useQuery({ queryKey: ['dashboard'], queryFn: () => api<Dashboard>({ url: '/dashboard/overview' }), refetchInterval: 30000 })
+  const sources = useQuery({ queryKey: ['integrations', canIntegrate ? 'manage' : 'available'], queryFn: () => api<Integration[]>({ url: canIntegrate ? '/integrations' : '/integrations/available' }), enabled: canIntegrate || canCreate })
+  const data = overview.data
+  const enabledSources = sources.data?.filter((item) => item.enabled).map((item) => item.provider_key.toUpperCase()) ?? []
+  return <><PageHeading title="安全态势总览" description={`当前数据范围：${data?.scope ?? '正在读取权限范围'}`} extra={<><Button onClick={() => navigate('/vulns/lookup')}>查询组件漏洞</Button><Permission code="task:create"><Button type="primary" onClick={() => navigate('/tasks/create')}>发起新扫描</Button></Permission></>} />
+    <QueryState loading={overview.isLoading} error={overview.error}>{data && <>
+      <div className="kpi-grid">{[
+        { label: '累计扫描任务', value: data.totals.tasks, icon: <RadarChartOutlined />, tone: 'blue', detail: `${data.totals.completed} 个已完成 · ${data.totals.running} 个进行中` },
+        { label: '已识别开源组件', value: data.totals.components, icon: <ApartmentOutlined />, tone: 'indigo', detail: `${data.languages.length} 种语言生态 · 标准 PURL` },
+        { label: '严重 / 高危漏洞', value: data.totals.critical + data.totals.high, icon: <AlertOutlined />, tone: 'red', detail: `${data.totals.critical} 严重 · ${data.totals.high} 高危` },
+        { label: '已启用漏洞情报源', value: sources.data ? enabledSources.length : '—', icon: <CloudServerOutlined />, tone: 'green', detail: sources.data ? (enabledSources.join(' · ') || '尚未启用') : '请在创建任务时查看可用情报源' },
+      ].map((item) => <Panel key={item.label} className="kpi-card"><div className="flex items-start justify-between"><div><div className="text-xs font-medium text-slate-500">{item.label}</div><div className={`kpi-value text-${item.tone}`}>{item.value.toLocaleString()}</div><div className="text-xs text-slate-400">{item.detail}</div></div><div className={`kpi-icon kpi-${item.tone}`}>{item.icon}</div></div></Panel>)}</div>
+      <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-12"><Panel className="xl:col-span-7" title={<div>近 30 天检出趋势<span className="chart-subtitle">按任务创建日期汇总严重、高危和中危命中</span></div>}><ReactECharts notMerge option={{ tooltip: { trigger: 'axis' }, grid: { top: 42, left: 45, right: 28, bottom: 40 }, legend: { data: ['严重', '高危', '中危', '扫描任务'] }, xAxis: { type: 'category', data: data.trend.map((point) => point.date.slice(5)) }, yAxis: [{ type: 'value', minInterval: 1 }, { type: 'value', minInterval: 1 }], series: [{ name: '严重', type: 'bar', stack: '漏洞', data: data.trend.map((point) => point.critical), itemStyle: { color: severityColors.CRITICAL }, barMaxWidth: 18 }, { name: '高危', type: 'bar', stack: '漏洞', data: data.trend.map((point) => point.high), itemStyle: { color: severityColors.HIGH }, barMaxWidth: 18 }, { name: '中危', type: 'bar', stack: '漏洞', data: data.trend.map((point) => point.medium), itemStyle: { color: severityColors.MEDIUM, borderRadius: [3, 3, 0, 0] }, barMaxWidth: 18 }, { name: '扫描任务', type: 'line', yAxisIndex: 1, data: data.trend.map((point) => point.tasks), itemStyle: { color: '#1677FF' }, lineStyle: { width: 2 } }] }} style={{ height: 290 }} /></Panel><Panel className="xl:col-span-5" title="风险等级分布"><div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><ReactECharts option={{ tooltip: { trigger: 'item' }, series: [{ type: 'pie', radius: ['54%', '77%'], center: ['50%', '50%'], label: { show: false }, data: ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map((key) => ({ name: severityNames[key], value: data.severity[key] ?? 0, itemStyle: { color: severityColors[key] } })) }] }} style={{ height: 220 }} /><ReactECharts option={{ tooltip: {}, grid: { top: 10, left: 55, right: 10, bottom: 25 }, xAxis: { type: 'value', minInterval: 1 }, yAxis: { type: 'category', data: data.languages.map((item) => ecosystemNames[item.ecosystem] ?? item.ecosystem) }, series: [{ type: 'bar', data: data.languages.map((item) => item.count), itemStyle: { color: '#4F46E5', borderRadius: 4 }, barMaxWidth: 16 }] }} style={{ height: 220 }} /></div></Panel></div>
+      <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-2"><Panel title="最近扫描任务" extra={<Button type="link" onClick={() => navigate('/tasks')}>查看全部</Button>}><List rowKey="id" dataSource={data.recent_tasks} locale={{ emptyText: '还没有扫描任务，从创建第一个任务开始' }} renderItem={(task) => <List.Item actions={[<Button key="view" type="link" onClick={() => navigate(`/tasks/${task.id}`)}>结果</Button>]}><List.Item.Meta title={<span className="text-sm">{task.name} <StatusTag value={task.status} /></span>} description={<span>{task.task_no} · {formatTime(task.created_at)} · {task.component_count} 个组件</span>} /></List.Item>} /></Panel><Panel title="Top 10 高危组件" extra={<Tag color="orange">按严重度排序</Tag>}><Table rowKey={(row) => `${row.purl}|${row.name}|${row.version}|${row.ecosystem}`} size="small" pagination={false} scroll={{ x: 500 }} dataSource={data.top_components} columns={[{ title: '组件', render: (_, row) => <><div className="font-medium">{row.name}</div><div className="font-mono-code text-xs text-slate-400">{row.version}</div></> }, { title: '生态', dataIndex: 'ecosystem', render: (value) => ecosystemNames[value] ?? value }, { title: '严重', dataIndex: 'critical', render: (value) => <SeverityCount count={value} level="CRITICAL" /> }, { title: '高危', dataIndex: 'high', render: (value) => <SeverityCount count={value} level="HIGH" /> }]} /></Panel></div>
+    </>}</QueryState></>
+}
+function SeverityCount({ count, level }: { count: number; level: string }) { return count ? <SeverityTag value={level} /> : <span className="text-slate-300">—</span> }
