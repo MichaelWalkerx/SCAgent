@@ -13,6 +13,9 @@ type triageSnapshot struct {
 	VulnID        string `gorm:"column:vuln_id"`
 	TriageStatus  string
 	TriageComment string
+	AssigneeID    *int64
+	DueDate       *time.Time
+	FixPRURL      string
 	TriagedBy     *int64
 	TriagedAt     *time.Time
 }
@@ -28,6 +31,7 @@ func (e *ScanExecutor) restoreTriage(ctx context.Context, taskID int64, history 
 			vulnerabilities := tx.Model(&model.Vulnerability{}).Select("id").Where("vuln_id = ?", snapshot.VulnID)
 			result := tx.Model(&model.TaskVulnerability{}).Where("task_id = ? AND component_id IN (?) AND vulnerability_id IN (?)", taskID, components, vulnerabilities).Updates(map[string]interface{}{
 				"triage_status": snapshot.TriageStatus, "triage_comment": snapshot.TriageComment,
+				"assignee_id": snapshot.AssigneeID, "due_date": snapshot.DueDate, "fix_pr_url": snapshot.FixPRURL,
 				"triaged_by": snapshot.TriagedBy, "triaged_at": snapshot.TriagedAt,
 			})
 			if result.Error != nil {

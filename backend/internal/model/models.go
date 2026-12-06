@@ -25,7 +25,7 @@ type User struct {
 	DeptID       int64          `json:"dept_id"`
 	Username     string         `json:"username" gorm:"size:64;unique"`
 	Email        string         `json:"email" gorm:"size:128;unique"`
-	DisplayName  string         `json:"display_name" gorm:"size:128"`
+	DisplayName  string         `json:"display_name"`
 	PasswordHash string         `json:"-"`
 	Status       int16          `json:"status"`
 	LastLoginAt  *time.Time     `json:"last_login_at"`
@@ -124,6 +124,8 @@ type TaskComponent struct {
 	Version            string    `json:"version"`
 	PURL               string    `json:"purl" gorm:"column:purl"`
 	License            string    `json:"license"`
+	LicenseRisk        string    `json:"license_risk"`
+	HasInstallScript   bool      `json:"has_install_script"`
 	IsDirect           bool      `json:"is_direct"`
 	ManifestPath       string    `json:"manifest_path"`
 	ParentPURL         string    `json:"parent_purl" gorm:"column:parent_purl"`
@@ -132,6 +134,7 @@ type TaskComponent struct {
 	ResolutionSource   string    `json:"resolution_source"`
 	Confidence         float64   `json:"confidence"`
 	UnresolvedReason   string    `json:"unresolved_reason"`
+	GitCommit          string    `json:"git_commit" gorm:"column:git_commit"`
 	VulnerabilityCount int64     `json:"vulnerability_count" gorm:"-"`
 	CreatedAt          time.Time `json:"created_at"`
 }
@@ -163,8 +166,13 @@ type TaskVulnerability struct {
 	AffectedRange   string        `json:"affected_range"`
 	FixedVersion    string        `json:"fixed_version"`
 	Severity        string        `json:"severity"`
+	IsMalware       bool          `json:"is_malware"`
 	TriageStatus    string        `json:"triage_status"`
 	TriageComment   string        `json:"triage_comment"`
+	AssigneeID      *int64        `json:"assignee_id"`
+	AssigneeName    string        `json:"assignee_name" gorm:"-"`
+	DueDate         *time.Time    `json:"due_date"`
+	FixPRURL        string        `json:"fix_pr_url" gorm:"column:fix_pr_url"`
 	TriagedBy       *int64        `json:"triaged_by"`
 	TriagedAt       *time.Time    `json:"triaged_at"`
 	CreatedAt       time.Time     `json:"created_at"`
@@ -186,11 +194,71 @@ type AIAnalysis struct {
 	EvidenceJSON        JSONB     `json:"evidence" gorm:"column:evidence_json;type:jsonb"`
 	PromptTokens        int       `json:"prompt_tokens"`
 	CompletionTokens    int       `json:"completion_tokens"`
+	CacheHit            bool      `json:"cache_hit"`
 	CreatedBy           *int64    `json:"created_by"`
 	CreatedAt           time.Time `json:"created_at"`
 }
 
 func (AIAnalysis) TableName() string { return "ai_analyses" }
+
+type AIAnalysisCache struct {
+	ID              int64     `json:"id" gorm:"primaryKey"`
+	CacheKey        string    `json:"cache_key" gorm:"unique"`
+	ModelName       string    `json:"model_name"`
+	RiskVerdict     string    `json:"risk_verdict"`
+	Confidence      float64   `json:"confidence"`
+	Summary         string    `json:"summary"`
+	RemediationPlan string    `json:"remediation_plan"`
+	EvidenceJSON    JSONB     `json:"evidence" gorm:"column:evidence_json;type:jsonb"`
+	HitCount        int       `json:"hit_count"`
+	ExpiresAt       time.Time `json:"expires_at"`
+	CreatedAt       time.Time `json:"created_at"`
+}
+
+func (AIAnalysisCache) TableName() string { return "ai_analysis_cache" }
+
+type TriageKnowledge struct {
+	ID          int64          `json:"id" gorm:"primaryKey"`
+	DeptID      int64          `json:"dept_id"`
+	VulnID      string         `json:"vuln_id"`
+	PackageName string         `json:"package_name"`
+	VerdictHint string         `json:"verdict_hint"`
+	Rationale   string         `json:"rationale"`
+	CreatedBy   *int64         `json:"created_by"`
+	CreatedAt   time.Time      `json:"created_at"`
+	DeletedAt   gorm.DeletedAt `json:"-" gorm:"index"`
+}
+
+func (TriageKnowledge) TableName() string { return "triage_knowledge" }
+
+type WebhookConfig struct {
+	ID              int64     `json:"id" gorm:"primaryKey"`
+	DeptID          int64     `json:"dept_id"`
+	Name            string    `json:"name"`
+	ChannelType     string    `json:"channel_type"`
+	URLEncrypted    string    `json:"-" gorm:"column:url_encrypted"`
+	SecretEncrypted string    `json:"-"`
+	TriggerEvents   JSONB     `json:"trigger_events" gorm:"type:jsonb"`
+	Enabled         bool      `json:"enabled"`
+	HasSecret       bool      `json:"has_secret" gorm:"-"`
+	CreatedBy       *int64    `json:"created_by"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}
+
+type APIToken struct {
+	ID          int64      `json:"id" gorm:"primaryKey"`
+	UserID      int64      `json:"user_id"`
+	Name        string     `json:"name"`
+	TokenPrefix string     `json:"token_prefix"`
+	TokenHash   string     `json:"-" gorm:"unique"`
+	ExpiresAt   *time.Time `json:"expires_at"`
+	LastUsedAt  *time.Time `json:"last_used_at"`
+	CreatedAt   time.Time  `json:"created_at"`
+	RevokedAt   *time.Time `json:"revoked_at"`
+}
+
+func (APIToken) TableName() string { return "api_tokens" }
 
 type SystemIntegration struct {
 	ID              int64     `json:"id" gorm:"primaryKey"`

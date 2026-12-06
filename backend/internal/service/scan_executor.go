@@ -14,7 +14,11 @@ import (
 	"scagent/backend/internal/model"
 	"scagent/backend/internal/scanner/matcher"
 	"scagent/backend/internal/scanner/parser"
+	"scagent/backend/internal/scanner/parser/component"
+	"scagent/backend/internal/scanner/parser/cpp"
 	"scagent/backend/internal/scanner/parser/maven"
+	"scagent/backend/internal/scanner/parser/nuget"
+	"scagent/backend/internal/scanner/parser/rust"
 	"scagent/backend/internal/scanner/sbom"
 	"scagent/backend/internal/scanner/source"
 	"scagent/backend/internal/scanner/worker"
@@ -25,15 +29,16 @@ type AutoAnalyzer interface {
 }
 
 type ScanExecutor struct {
-	db           *gorm.DB
-	git          *GitClient
-	matcher      matcher.Engine
-	analyzer     AutoAnalyzer
-	mavenOptions maven.ScanOptions
+	db               *gorm.DB
+	git              *GitClient
+	matcher          matcher.Engine
+	analyzer         AutoAnalyzer
+	mavenOptions     maven.ScanOptions
+	multiLangOptions parser.DirectoryOptions
 }
 
 func NewScanExecutor(db *gorm.DB, git *GitClient, engine matcher.Engine) *ScanExecutor {
-	return &ScanExecutor{db: db, git: git, matcher: engine, mavenOptions: maven.DefaultScanOptions()}
+	return &ScanExecutor{db: db, git: git, matcher: engine, mavenOptions: maven.DefaultScanOptions(), multiLangOptions: parser.DirectoryOptions{Rust: rust.DefaultScanOptions(), NuGet: nuget.DefaultScanOptions(), CPP: cpp.DefaultScanOptions()}}
 }
 
 func (e *ScanExecutor) SetAutoAnalyzer(analyzer AutoAnalyzer) { e.analyzer = analyzer }
@@ -42,6 +47,11 @@ func (e *ScanExecutor) SetMavenOptions(options maven.ScanOptions) {
 }
 func (e *ScanExecutor) SetMavenAIResolver(resolver maven.AIResolver) {
 	e.mavenOptions.AIResolver = resolver
+}
+func (e *ScanExecutor) SetMultiLangAIResolver(resolver component.AIResolver) {
+	e.multiLangOptions.Rust.AIResolver = resolver
+	e.multiLangOptions.NuGet.AIResolver = resolver
+	e.multiLangOptions.CPP.AIResolver = resolver
 }
 
 func (e *ScanExecutor) Execute(ctx context.Context, task *model.ScanTask, workDir string, report worker.Reporter) error {
@@ -79,9 +89,11 @@ func (e *ScanExecutor) Execute(ctx context.Context, task *model.ScanTask, workDi
 	}
 	var ecosystems []string
 	if err := json.Unmarshal(task.Ecosystems, &ecosystems); err != nil || len(ecosystems) == 0 {
-		ecosystems = []string{"java", "python", "php", "go", "npm"}
+		ecosystems = []string{"java", "python", "php", "go", "npm", "rust", "nuget", "cpp"}
 	}
-	components, mavenResult, err := parser.ParseDirectoryOutcome(ctx, workDir, ecosystems, parser.DirectoryOptions{Maven: e.mavenOptions})
+	options := e.multiLangOptions
+	options.Maven = e.mavenOptions
+	components, mavenResult, err := parser.ParseDirectoryOutcome(ctx, workDir, ecosystems, options)
 	if err != nil {
 		return fmt.Errorf("解析依赖清单: %w", err)
 	}
@@ -101,12 +113,12 @@ func (e *ScanExecutor) Execute(ctx context.Context, task *model.ScanTask, workDi
 		return err
 	}
 	var triageHistory []triageSnapshot
-	if err := e.db.WithContext(ctx).Table("task_vulnerabilities").Select("task_components.purl, vulnerabilities.vuln_id, task_vulnerabilities.triage_status, task_vulnerabilities.triage_comment, task_vulnerabilities.triaged_by, task_vulnerabilities.triaged_at").Joins("JOIN task_components ON task_components.id = task_vulnerabilities.component_id").Joins("JOIN vulnerabilities ON vulnerabilities.id = task_vulnerabilities.vulnerability_id").Where("task_vulnerabilities.task_id = ?", task.ID).Scan(&triageHistory).Error; err != nil {
+	if err := e.db.WithContext(ctx).Table("task_vulnerabilities").Select("task_components.purl, vulnerabilities.vuln_id, task_vulnerabilities.triage_status, task_vulnerabilities.triage_comment, task_vulnerabilities.assignee_id, task_vulnerabilities.due_date, task_vulnerabilities.fix_pr_url, task_vulnerabilities.triaged_by, task_vulnerabilities.triaged_at").Joins("JOIN task_components ON task_components.id = task_vulnerabilities.component_id").Joins("JOIN vulnerabilities ON vulnerabilities.id = task_vulnerabilities.vulnerability_id").Where("task_vulnerabilities.task_id = ?", task.ID).Scan(&triageHistory).Error; err != nil {
 		return fmt.Errorf("保存重扫前的人工处置: %w", err)
 	}
 	stored := make([]model.TaskComponent, 0, len(components))
 	for _, component := range components {
-		stored = append(stored, model.TaskComponent{TaskID: task.ID, Ecosystem: component.Ecosystem, Name: component.Name, Version: component.Version, PURL: component.PURL, License: component.License, IsDirect: component.IsDirect, ManifestPath: component.ManifestPath, ParentPURL: component.ParentPURL, DependencyDepth: component.DependencyDepth, Scope: component.Scope, ResolutionSource: component.ResolutionSource, Confidence: component.Confidence, UnresolvedReason: component.UnresolvedReason})
+		stored = append(stored, model.TaskComponent{TaskID: task.ID, Ecosystem: component.Ecosystem, Name: component.Name, Version: component.Version, PURL: component.PURL, License: component.License, LicenseRisk: component.LicenseRisk, HasInstallScript: component.HasInstallScript, IsDirect: component.IsDirect, ManifestPath: component.ManifestPath, ParentPURL: component.ParentPURL, DependencyDepth: component.DependencyDepth, Scope: component.Scope, ResolutionSource: component.ResolutionSource, Confidence: component.Confidence, UnresolvedReason: component.UnresolvedReason, GitCommit: component.GitCommit})
 	}
 	if err := e.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("task_id = ?", task.ID).Delete(&model.AIAnalysis{}).Error; err != nil {

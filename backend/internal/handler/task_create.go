@@ -33,10 +33,10 @@ type taskOptions struct {
 }
 
 func normalizeTaskOptions(options *taskOptions) error {
-	allowedEcosystems := map[string]bool{"java": true, "maven": true, "gradle": true, "python": true, "pypi": true, "php": true, "composer": true, "go": true, "golang": true, "npm": true, "node": true}
+	allowedEcosystems := map[string]bool{"java": true, "maven": true, "gradle": true, "python": true, "pypi": true, "php": true, "composer": true, "go": true, "golang": true, "npm": true, "node": true, "rust": true, "cargo": true, "nuget": true, "dotnet": true, "csharp": true, "cpp": true, "conan": true, "vcpkg": true, "cmake": true}
 	allowedProviders := map[string]bool{"osv": true, "ghsa": true, "snyk": true}
 	if len(options.Ecosystems) == 0 {
-		options.Ecosystems = []string{"java", "python", "php", "go", "npm"}
+		options.Ecosystems = []string{"java", "python", "php", "go", "npm", "rust", "nuget", "cpp"}
 	}
 	if len(options.VulnProviders) == 0 {
 		options.VulnProviders = []string{"osv"}
@@ -70,21 +70,21 @@ func (h *TaskHandler) Upload(c *gin.Context) {
 	}
 	file, header, err := c.Request.FormFile("file")
 	if err != nil {
-		response.Error(c, http.StatusBadRequest, response.CodeInvalidUpload, "请选择 ZIP 或 TAR.GZ 源码包", nil)
+		response.Error(c, http.StatusBadRequest, response.CodeInvalidUpload, "请选择源码包或 JAR/WAR/EAR 制品", nil)
 		return
 	}
 	defer file.Close()
 	filename := filepath.Base(header.Filename)
 	lowerName := strings.ToLower(filename)
 	extension := ""
-	for _, allowed := range []string{".tar.gz", ".tgz", ".zip"} {
+	for _, allowed := range []string{".tar.gz", ".tgz", ".zip", ".jar", ".war", ".ear"} {
 		if strings.HasSuffix(lowerName, allowed) {
 			extension = allowed
 			break
 		}
 	}
 	if extension == "" {
-		response.Error(c, http.StatusBadRequest, response.CodeInvalidUpload, "仅支持 .zip、.tar.gz、.tgz 文件", nil)
+		response.Error(c, http.StatusBadRequest, response.CodeInvalidUpload, "仅支持 .zip、.tar.gz、.tgz、.jar、.war、.ear 文件", nil)
 		return
 	}
 	var options taskOptions

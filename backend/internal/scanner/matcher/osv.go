@@ -25,19 +25,25 @@ func (p *OSVProvider) Name() string { return "osv" }
 func (p *OSVProvider) MatchBatch(ctx context.Context, components []model.TaskComponent) (map[string][]MatchedVuln, error) {
 	result := map[string][]MatchedVuln{}
 	type detailTarget struct {
-		id, purl  string
+		id, key   string
 		component model.TaskComponent
 	}
 	targets := map[string]detailTarget{}
-	for start := 0; start < len(components); start += 1000 {
-		end := start + 1000
-		if end > len(components) {
-			end = len(components)
+	queryable := make([]model.TaskComponent, 0, len(components))
+	for _, component := range components {
+		if buildOSVQuery(component) != nil {
+			queryable = append(queryable, component)
 		}
-		batch := components[start:end]
+	}
+	for start := 0; start < len(queryable); start += 1000 {
+		end := start + 1000
+		if end > len(queryable) {
+			end = len(queryable)
+		}
+		batch := queryable[start:end]
 		queries := make([]map[string]interface{}, len(batch))
-		for i, component := range batch {
-			queries[i] = map[string]interface{}{"package": map[string]string{"purl": component.PURL}}
+		for index, component := range batch {
+			queries[index] = buildOSVQuery(component)
 		}
 		for len(queries) > 0 {
 			var response struct {
@@ -54,17 +60,19 @@ func (p *OSVProvider) MatchBatch(ctx context.Context, components []model.TaskCom
 			}
 			next := make([]map[string]interface{}, 0)
 			nextComponents := make([]model.TaskComponent, 0)
-			for i, item := range response.Results {
-				if i >= len(batch) {
+			for index, item := range response.Results {
+				if index >= len(batch) {
 					break
 				}
+				key := componentMatchKey(batch[index])
 				for _, vulnerability := range item.Vulns {
-					key := batch[i].PURL + "\x00" + vulnerability.ID
-					targets[key] = detailTarget{id: vulnerability.ID, purl: batch[i].PURL, component: batch[i]}
+					targets[key+"\x00"+vulnerability.ID] = detailTarget{id: vulnerability.ID, key: key, component: batch[index]}
 				}
 				if item.NextPageToken != "" {
-					next = append(next, map[string]interface{}{"package": map[string]string{"purl": batch[i].PURL}, "page_token": item.NextPageToken})
-					nextComponents = append(nextComponents, batch[i])
+					query := buildOSVQuery(batch[index])
+					query["page_token"] = item.NextPageToken
+					next = append(next, query)
+					nextComponents = append(nextComponents, batch[index])
 				}
 			}
 			queries = next
@@ -98,10 +106,38 @@ func (p *OSVProvider) MatchBatch(ctx context.Context, components []model.TaskCom
 	for _, target := range targets {
 		vulnerability, found := details[target.id]
 		if found {
-			result[target.purl] = append(result[target.purl], convertOSV(vulnerability, target.component))
+			result[target.key] = append(result[target.key], convertOSV(vulnerability, target.component))
 		}
 	}
 	return result, nil
+}
+
+func buildOSVQuery(component model.TaskComponent) map[string]interface{} {
+	if (component.Ecosystem == "conan" || component.Ecosystem == "generic") && component.GitCommit != "" {
+		return map[string]interface{}{"commit": strings.ToLower(component.GitCommit)}
+	}
+	if component.PURL == "" {
+		return nil
+	}
+	switch component.Ecosystem {
+	case "cargo":
+		return map[string]interface{}{"package": map[string]string{"purl": component.PURL, "name": component.Name, "ecosystem": "crates.io"}}
+	case "nuget":
+		return map[string]interface{}{"package": map[string]string{"purl": component.PURL, "name": component.Name, "ecosystem": "NuGet"}}
+	case "conan", "generic":
+		ossFuzzNames := map[string]string{"openssl": "openssl", "zlib": "zlib", "curl": "curl", "libxml2": "libxml2", "sqlite": "sqlite3", "sqlite3": "sqlite3", "ffmpeg": "ffmpeg"}
+		name := ossFuzzNames[strings.ToLower(component.Name)]
+		if name == "" {
+			return nil
+		}
+		query := map[string]interface{}{"package": map[string]string{"name": name, "ecosystem": "OSS-Fuzz"}}
+		if component.Version != "" {
+			query["version"] = component.Version
+		}
+		return query
+	default:
+		return map[string]interface{}{"package": map[string]string{"purl": component.PURL}}
+	}
 }
 
 type osvVulnerability struct {

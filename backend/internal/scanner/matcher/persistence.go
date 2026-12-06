@@ -14,13 +14,13 @@ import (
 func (a *Aggregator) persistMatches(ctx context.Context, taskID int64, components []model.TaskComponent, matches map[string][]MatchedVuln) error {
 	return a.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		for _, component := range components {
-			for _, matched := range matches[component.PURL] {
+			for _, matched := range matches[componentMatchKey(component)] {
 				vulnerability, err := persistVulnerability(tx, matched)
 				if err != nil {
 					return err
 				}
-				hit := model.TaskVulnerability{TaskID: taskID, ComponentID: component.ID, VulnerabilityID: vulnerability.ID, MatchedProvider: matched.Source, AffectedRange: truncate(matched.AffectedRange, 255), FixedVersion: truncate(matched.FixedVersion, 128), Severity: matched.Severity, TriageStatus: "OPEN"}
-				if err := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "task_id"}, {Name: "component_id"}, {Name: "vulnerability_id"}}, DoUpdates: clause.AssignmentColumns([]string{"matched_provider", "affected_range", "fixed_version", "severity"})}).Create(&hit).Error; err != nil {
+				hit := model.TaskVulnerability{TaskID: taskID, ComponentID: component.ID, VulnerabilityID: vulnerability.ID, MatchedProvider: matched.Source, AffectedRange: truncate(matched.AffectedRange, 255), FixedVersion: truncate(matched.FixedVersion, 128), Severity: matched.Severity, IsMalware: matched.IsMalware, TriageStatus: "OPEN"}
+				if err := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "task_id"}, {Name: "component_id"}, {Name: "vulnerability_id"}}, DoUpdates: clause.AssignmentColumns([]string{"matched_provider", "affected_range", "fixed_version", "severity", "is_malware"})}).Create(&hit).Error; err != nil {
 					return err
 				}
 			}

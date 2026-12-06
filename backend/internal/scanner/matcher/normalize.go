@@ -128,6 +128,10 @@ func mergeTwo(a, b MatchedVuln) MatchedVuln {
 		a.CVSSVector = b.CVSSVector
 	}
 	a.Severity = higherSeverity(a.Severity, b.Severity)
+	a.IsMalware = a.IsMalware || b.IsMalware
+	if a.IsMalware {
+		a.Severity = "CRITICAL"
+	}
 	a.Aliases = normalizeIDs(append(append(a.Aliases, b.Aliases...), a.VulnID, b.VulnID))
 	a.CWEIDs = uniqueStrings(append(a.CWEIDs, b.CWEIDs...))
 	a.References = append(a.References, b.References...)

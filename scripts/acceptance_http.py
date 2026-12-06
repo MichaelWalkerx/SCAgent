@@ -123,7 +123,7 @@ def main():
     exchange("POST", "/integrations/llm/test", token, {})
     note("LLM 加密配置、空密钥保留、响应脱敏与连通性")
 
-    task = upload(token, "五语言真实源码验收", True, True)
+    task = upload(token, "五语言真实源码验收", True, False)
     task_id = task["id"]
     task_events = sse(f"/tasks/{task_id}/events", token, {"completed", "finished"})
     assert task_events, "no task SSE events"
@@ -158,7 +158,7 @@ def main():
 
     ai_events = sse(f"/vulnerabilities/{hit_id}/ai-analyze?stream=true", token, {"result", "error"})
     assert ai_events[-1]["event"] == "result", ai_events[-1]
-    assert any(item["event"] == "tool_start" and item["data"].get("tool") == "search_code_usage" for item in ai_events)
+    assert any(item["event"] == "tool_start" and item["data"].get("tool") in ("search_code_usage", "search_java_code") for item in ai_events)
     assert any(item["event"] == "tool_result" and "JndiLookup" in json.dumps(item["data"], ensure_ascii=False) for item in ai_events)
     analysis = ai_events[-1]["data"]["analysis"]
     assert analysis["task_vulnerability_id"] == hit_id and analysis["model_name"] == "local-acceptance-model"
@@ -245,7 +245,7 @@ def main():
     assert audits["total"] >= 2 and any(str(item["resource_id"]) == str(analysis["id"]) for item in audits["items"])
     fake_state = json.load(urllib.request.urlopen("http://127.0.0.1:18090/state", timeout=10))
     assert fake_state["tool_calls"] > 0 and fake_state["streams"] > 0 and fake_state["tool_evidence_observed"] and fake_state["authenticated"]
-    note("AI 审计、自动初筛及本地模型请求约束", fake_state)
+    note("AI 审计、流式工具调用及本地模型请求约束", fake_state)
 
     state = {"task_id": task_id, "hit_id": hit_id, "task_no": task["task_no"], "components": len(components), "vulnerabilities": task["vuln_total"], "developer_username": username, "developer_password": reset["temporary_password"], "department_id": department["id"], "role_id": role["id"]}
     (RUNTIME / "acceptance-state.json").write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")

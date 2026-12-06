@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SCAgent · 漏洞情报 / 凭证配置 / 组织权限 页面布局重构原型</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #fcfdfd;
+      --line: #e4e7ec;
+      --line-soft: #edf0f3;
+      --text: #101828;
+      --muted: #667085;
+      --blue: #1677ff;
+      --blue-dark: #175cd3;
+      --blue-soft: #edf4ff;
+      --green: #12b76a;
+      --red: #f04438;
+      --orange: #f79009;
+      --purple: #7c3aed;
+    }
+    body {
+      font-family: 'Inter', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .topbar {
+      height: 72px;
+      background: rgba(251, 252, 254, 0.96);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--line);
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(16, 24, 40, 0.025);
+    }
+    .card-head {
+      min-height: 56px;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .nav-pill {
+      color: #475467;
+      transition: all 0.15s ease;
+    }
+    .nav-pill:hover {
+      background: #f2f4f7;
+      color: var(--text);
+    }
+    .nav-pill.active {
+      background: var(--blue-soft);
+      color: var(--blue-dark);
+      font-weight: 600;
+    }
+    .subtab-pill.active {
+      background: #ffffff;
+      color: var(--blue-dark);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #d0d5dd; border-radius: 3px; }
+    .drawer-panel {
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased overflow-x-hidden">
+  <!-- Toast Container -->
+  <div id="toastBox" class="fixed top-20 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Sticky Glass Navbar (Matched to scagent-prototype.html) -->
+  <header class="topbar sticky top-0 z-30 px-4 lg:px-6 flex items-center justify-between gap-4">
+    <div class="flex items-center gap-6 min-w-0">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-[38px] h-[38px] rounded-[10px] bg-gradient-to-br from-[#1677ff] to-[#175cd3] flex items-center justify-center shadow-sm">
+          <i data-lucide="shield-check" class="w-5 h-5 text-white"></i>
+        </div>
+        <div class="leading-tight">
+          <div class="flex items-center gap-1.5">
+            <span class="font-bold text-[15px] tracking-tight text-[#101828]">SCAgent</span>
+            <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#edf4ff] text-[#175cd3]">布局重构版</span>
+          </div>
+          <span class="text-[11px] text-[#667085] hidden sm:block">漏洞情报 · 凭证配置 · 组织权限</span>
+        </div>
+      </div>
+
+      <!-- Primary Nav -->
+      <nav class="flex items-center gap-1 overflow-x-auto">
+        <button data-top-nav="lookup" class="nav-pill active px-3.5 py-2 rounded-lg text-[13px] flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="radar" class="w-4 h-4"></i>
+          <span>漏洞情报</span>
+        </button>
+        <button data-top-nav="credentials" class="nav-pill px-3.5 py-2 rounded-lg text-[13px] flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="key-round" class="w-4 h-4"></i>
+          <span>凭证与情报源</span>
+        </button>
+        <button data-top-nav="org" class="nav-pill px-3.5 py-2 rounded-lg text-[13px] flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="building-2" class="w-4 h-4"></i>
+          <span>组织与权限</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Right Status -->
+    <div class="flex items-center gap-2.5 shrink-0">
+      <div class="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium">
+        <span class="w-2 h-2 rounded-full bg-[#12b76a]"></span>
+        <span>系统正常</span>
+      </div>
+      <span class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-xs font-medium">UI 规划预览</span>
+      <div class="w-8 h-8 rounded-full bg-[#edf4ff] text-[#175cd3] border border-blue-200 flex items-center justify-center text-xs font-bold">张</div>
+    </div>
+  </header>
+
+  <main class="max-w-[1600px] mx-auto px-4 lg:px-6 py-6">
+
+    <!-- ===================================================================== -->
+    <!-- MENU 1: 漏洞情报 (/vulns/lookup)                                       -->
+    <!-- ===================================================================== -->
+    <section id="page-lookup" class="space-y-5">
+      <!-- Page Header -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-[22px] font-bold tracking-[-0.02em] text-[#101828]">在线漏洞情报查询</h1>
+          <p class="text-xs text-[#667085] mt-0.5">统一单行检索引擎 · 支持按组件坐标或标准 PURL 并发查询 OSV.dev、GitHub GHSA 与 Snyk</p>
+        </div>
+        <div class="inline-flex items-center gap-1 p-1 rounded-lg bg-[#edf0f3]">
+          <button data-lookup-mode="package" class="subtab-pill active px-3 py-1.5 rounded-md text-xs transition-all">按组件信息查询</button>
+          <button data-lookup-mode="purl" class="subtab-pill px-3 py-1.5 rounded-md text-xs text-[#667085] transition-all">按标准 PURL 查询</button>
+        </div>
+      </div>
+
+      <!-- Unified Single-Row Query Card (Fixes 4-item 3-col grid wrap bug!) -->
+      <div class="card p-5 space-y-4">
+        <!-- Mode A: Package Coordinates (180px + 1.4fr + 0.8fr + auto = 1 clean baseline!) -->
+        <div id="lookupFormPackage" class="grid grid-cols-1 md:grid-cols-[180px_minmax(0,1.4fr)_minmax(0,0.8fr)_auto] gap-3 items-end">
+          <div>
+            <label class="block text-xs font-medium text-[#344054] mb-1.5">语言生态</label>
+            <select id="lkEco" class="w-full h-10 px-3 rounded-lg border border-[#d0d5dd] bg-white text-sm focus:outline-none focus:border-[#1677ff]">
+              <option value="maven">Java (maven)</option>
+              <option value="npm">Node.js (npm)</option>
+              <option value="pypi">Python (pypi)</option>
+              <option value="golang">Go (golang)</option>
+              <option value="composer">PHP (composer)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#344054] mb-1.5">组件包名</label>
+            <input id="lkPkg" type="text" value="org.apache.logging.log4j/log4j-core" placeholder="如 groupId/artifactId 或 @scope/pkg" class="w-full h-10 px-3 rounded-lg border border-[#d0d5dd] bg-white text-sm mono focus:outline-none focus:border-[#1677ff]" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#344054] mb-1.5">精确版本</label>
+            <input id="lkVer" type="text" value="2.14.1" placeholder="如 2.14.1" class="w-full h-10 px-3 rounded-lg border border-[#d0d5dd] bg-white text-sm mono focus:outline-none focus:border-[#1677ff]" />
+          </div>
+          <button id="lkSubmitBtn" class="h-10 px-5 rounded-lg bg-[#1677ff] hover:bg-[#175cd3] text-white text-sm font-medium inline-flex items-center justify-center gap-1.5 shadow-xs transition-colors whitespace-nowrap">
+            <i data-lucide="search" class="w-4 h-4"></i>
+            <span>实时查询</span>
+          </button>
+        </div>
+
+        <!-- Mode B: Direct PURL Input -->
+        <div id="lookupFormPurl" class="hidden grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3 items-end">
+          <div>
+            <label class="block text-xs font-medium text-[#344054] mb-1.5">标准 Package URL (PURL)</label>
+            <input id="lkPurlInput" type="text" value="pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1" class="w-full h-10 px-3 rounded-lg border border-[#d0d5dd] bg-white text-sm mono focus:outline-none focus:border-[#1677ff]" />
+          </div>
+          <button id="lkSubmitPurlBtn" class="h-10 px-5 rounded-lg bg-[#1677ff] hover:bg-[#175cd3] text-white text-sm font-medium inline-flex items-center justify-center gap-1.5 shadow-xs transition-colors whitespace-nowrap">
+            <i data-lucide="search" class="w-4 h-4"></i>
+            <span>实时查询</span>
+          </button>
+        </div>
+
+        <!-- Compact Provider Strip + PURL Preview + Presets -->
+        <div class="pt-3 border-t border-[#edf0f3] flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-medium text-[#667085]">情报源:</span>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-blue-200 bg-[#edf4ff] text-[#175cd3] text-xs font-medium cursor-pointer">
+              <input type="checkbox" value="osv" checked class="lk-prov accent-[#1677ff]" /> OSV.dev
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-blue-200 bg-[#edf4ff] text-[#175cd3] text-xs font-medium cursor-pointer">
+              <input type="checkbox" value="ghsa" checked class="lk-prov accent-[#1677ff]" /> GitHub GHSA
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-purple-200 bg-purple-50 text-purple-700 text-xs font-medium cursor-pointer">
+              <input type="checkbox" value="snyk" checked class="lk-prov accent-purple-600" /> Snyk API
+            </label>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <span class="text-[#667085]">快捷测试:</span>
+            <button data-lk-preset="maven|org.apache.logging.log4j/log4j-core|2.14.1" class="px-2 py-1 rounded-md bg-[#f2f4f7] hover:bg-[#edf4ff] hover:text-[#175cd3] mono text-[11px] transition-colors">log4j-core@2.14.1</button>
+            <button data-lk-preset="npm|lodash|4.17.20" class="px-2 py-1 rounded-md bg-[#f2f4f7] hover:bg-[#edf4ff] hover:text-[#175cd3] mono text-[11px] transition-colors">lodash@4.17.20</button>
+            <button data-lk-preset="pypi|django|4.2.7" class="px-2 py-1 rounded-md bg-[#f2f4f7] hover:bg-[#edf4ff] hover:text-[#175cd3] mono text-[11px] transition-colors">django@4.2.7</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Summary Banner + Severity Filter Pills -->
+      <div id="lkSummaryStrip" class="card px-5 py-3.5 flex flex-wrap items-center justify-between gap-4"></div>
+
+      <!-- Master-Detail Results Workspace (Left List + Right Sticky Detail) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div class="lg:col-span-5 space-y-2.5" id="lkResultList"></div>
+        <div class="lg:col-span-7 lg:sticky lg:top-[88px] card overflow-hidden" id="lkResultDetail"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MENU 2: 凭证与情报源 (/git-configs & /settings/integrations)           -->
+    <!-- ===================================================================== -->
+    <section id="page-credentials" class="hidden space-y-5">
+      <!-- Header + Submenu Switcher -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-[22px] font-bold tracking-[-0.02em] text-[#101828]">凭证与外部情报源</h1>
+          <p class="text-xs text-[#667085] mt-0.5">统一管理 Git 私有仓库凭证、漏洞数据库及 AI 大模型密钥（AES-256-GCM 加密存储）</p>
+        </div>
+        <div class="inline-flex items-center gap-1 p-1 rounded-lg bg-[#edf0f3]">
+          <button data-cred-tab="git" class="cred-tab-btn subtab-pill active px-3.5 py-1.5 rounded-md text-xs transition-all">Git 仓库凭证</button>
+          <button data-cred-tab="integrations" class="cred-tab-btn subtab-pill px-3.5 py-1.5 rounded-md text-xs text-[#667085] transition-all">情报源与 AI 集成</button>
+        </div>
+      </div>
+
+      <!-- SUBPAGE 2A: Git Credentials -->
+      <div id="cred-panel-git" class="space-y-4">
+        <!-- 3-Column Overview KPI -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="card px-5 py-4 flex items-center justify-between">
+            <div>
+              <div class="text-xs text-[#667085]">已配置 Git 凭证</div>
+              <div id="gitStatTotal" class="text-2xl font-bold text-[#101828] mt-1">4</div>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-[#edf4ff] text-[#1677ff] flex items-center justify-center"><i data-lucide="key-round" class="w-5 h-5"></i></div>
+          </div>
+          <div class="card px-5 py-4 flex items-center justify-between">
+            <div>
+              <div class="text-xs text-[#667085]">连通性验证通过</div>
+              <div id="gitStatOk" class="text-2xl font-bold text-[#12b76a] mt-1">3</div>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-[#12b76a] flex items-center justify-center"><i data-lucide="check-circle-2" class="w-5 h-5"></i></div>
+          </div>
+          <div class="card px-5 py-4 flex items-center justify-between">
+            <div>
+              <div class="text-xs text-[#667085]">待复检 / Token 告警</div>
+              <div id="gitStatWarn" class="text-2xl font-bold text-[#f79009] mt-1">1</div>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-amber-50 text-[#f79009] flex items-center justify-center"><i data-lucide="alert-triangle" class="w-5 h-5"></i></div>
+          </div>
+        </div>
+
+        <!-- Toolbar -->
+        <div class="card px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5 flex-1">
+            <div class="relative w-full sm:w-64">
+              <i data-lucide="search" class="w-4 h-4 text-[#667085] absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="gitSearchInput" type="text" placeholder="搜索凭证名称或仓库域名..." class="w-full h-9 pl-9 pr-3 rounded-lg border border-[#d0d5dd] text-xs focus:outline-none focus:border-[#1677ff]" />
+            </div>
+            <div class="flex items-center gap-1" id="gitPlatformPills">
+              <button data-git-plat="ALL" class="git-plat-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#edf4ff] text-[#175cd3]">全部</button>
+              <button data-git-plat="GitLab" class="git-plat-btn px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#667085] hover:bg-[#f2f4f7]">GitLab</button>
+              <button data-git-plat="GitHub" class="git-plat-btn px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#667085] hover:bg-[#f2f4f7]">GitHub</button>
+              <button data-git-plat="Gitee" class="git-plat-btn px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#667085] hover:bg-[#f2f4f7]">Gitee</button>
+            </div>
+          </div>
+          <button id="openNewGitDrawerBtn" class="h-9 px-4 rounded-lg bg-[#1677ff] hover:bg-[#175cd3] text-white text-xs font-medium inline-flex items-center gap-1.5">
+            <i data-lucide="plus" class="w-4 h-4"></i> 新建 Git 凭证
+          </button>
+        </div>
+
+        <!-- 2-Column Clean Credential Cards (No horizontal scroll / cramped URLs!) -->
+        <div id="gitCardsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+
+      <!-- SUBPAGE 2B: External Integrations -->
+      <div id="cred-panel-integrations" class="hidden space-y-4">
+        <!-- Category Filter Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-1.5" id="intCatBar">
+            <button data-int-cat="ALL" class="int-cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#edf4ff] text-[#175cd3]">全部集成 (5)</button>
+            <button data-int-cat="VULN" class="int-cat-btn px-3 py-1.5 rounded-lg text-xs font-medium text-[#667085] hover:bg-white">漏洞情报源</button>
+            <button data-int-cat="AI" class="int-cat-btn px-3 py-1.5 rounded-lg text-xs font-medium text-[#667085] hover:bg-white">AI 大模型</button>
+            <button data-int-cat="NOTIFY" class="int-cat-btn px-3 py-1.5 rounded-lg text-xs font-medium text-[#667085] hover:bg-white">通知渠道</button>
+          </div>
+          <span class="text-xs text-[#667085]">点击“配置”在侧边抽屉中编辑密钥，避免表单平铺过长</span>
+        </div>
+
+        <!-- Compact Integration Grid -->
+        <div id="intCardsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MENU 3: 组织与权限 (/iam/departments, /users, /roles, /audit-logs)     -->
+    <!-- ===================================================================== -->
+    <section id="page-org" class="hidden space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-[22px] font-bold tracking-[-0.02em] text-[#101828]">组织架构与权限中心</h1>
+          <p class="text-xs text-[#667085] mt-0.5">物化路径部门树 · 统一行高用户表 · 左侧选角色右侧配权限矩阵 · 审计 Diff 抽屉</p>
+        </div>
+        <div class="inline-flex items-center gap-1 p-1 rounded-lg bg-[#edf0f3] overflow-x-auto">
+          <button data-org-tab="depts" class="org-tab-btn subtab-pill active px-3 py-1.5 rounded-md text-xs whitespace-nowrap">部门组织</button>
+          <button data-org-tab="users" class="org-tab-btn subtab-pill px-3 py-1.5 rounded-md text-xs text-[#667085] whitespace-nowrap">用户管理</button>
+          <button data-org-tab="roles" class="org-tab-btn subtab-pill px-3 py-1.5 rounded-md text-xs text-[#667085] whitespace-nowrap">角色与权限矩阵</button>
+          <button data-org-tab="audit" class="org-tab-btn subtab-pill px-3 py-1.5 rounded-md text-xs text-[#667085] whitespace-nowrap">审计日志</button>
+        </div>
+      </div>
+
+      <!-- SUBPAGE 3A: Departments (Refined Master-Detail with Search + Ellipsis) -->
+      <div id="org-panel-depts" class="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] gap-5 items-start">
+        <div class="card overflow-hidden">
+          <div class="card-head flex items-center justify-between">
+            <span class="text-sm font-semibold">部门架构树</span>
+            <button id="addDeptQuickBtn" class="text-xs font-medium text-[#1677ff] hover:underline">+ 新建</button>
+          </div>
+          <div class="p-3 border-b border-[#edf0f3]">
+            <input id="deptTreeSearch" type="text" placeholder="过滤部门名称..." class="w-full h-8 px-2.5 rounded-lg border border-[#d0d5dd] text-xs focus:outline-none focus:border-[#1677ff]" />
+          </div>
+          <div id="deptTreeList" class="p-2 space-y-0.5 max-h-[480px] overflow-y-auto"></div>
+        </div>
+
+        <div class="space-y-4 min-w-0">
+          <!-- Selected Dept Header Card -->
+          <div id="deptDetailHeader" class="card p-5"></div>
+          <!-- Members Table -->
+          <div class="card overflow-hidden">
+            <div class="card-head flex items-center justify-between">
+              <span class="text-sm font-semibold">部门直属及下级成员</span>
+              <span id="deptMemberCountBadge" class="text-xs text-[#667085]">0 人</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-[#f9fafb] text-[#667085] border-b border-[#e4e7ec]">
+                  <tr>
+                    <th class="px-5 py-3 font-medium">成员</th>
+                    <th class="px-4 py-3 font-medium">所属部门</th>
+                    <th class="px-4 py-3 font-medium">绑定角色</th>
+                    <th class="px-4 py-3 font-medium">状态</th>
+                  </tr>
+                </thead>
+                <tbody id="deptMembersTbody" class="divide-y divide-[#edf0f3]"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBPAGE 3B: Users (Uniform Row Height + Batch Action Bar) -->
+      <div id="org-panel-users" class="hidden space-y-4">
+        <div class="card px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <input id="userSearchInput" type="text" placeholder="搜索姓名、账号或邮箱..." class="h-9 px-3 rounded-lg border border-[#d0d5dd] text-xs w-56 focus:outline-none focus:border-[#1677ff]" />
+            <select id="userDeptFilter" class="h-9 px-3 rounded-lg border border-[#d0d5dd] bg-white text-xs"></select>
+            <div id="userBatchBar" class="hidden items-center gap-2 pl-2 border-l border-[#e4e7ec]">
+              <span id="userSelectedCount" class="text-xs font-medium text-[#175cd3]">已选 0 人</span>
+              <button id="batchDisableBtn" class="px-2.5 py-1 rounded-md bg-amber-50 text-amber-700 border border-amber-200 text-xs font-medium hover:bg-amber-100">批量停用</button>
+            </div>
+          </div>
+          <button id="addUserQuickBtn" class="h-9 px-4 rounded-lg bg-[#1677ff] hover:bg-[#175cd3] text-white text-xs font-medium inline-flex items-center gap-1.5">
+            <i data-lucide="user-plus" class="w-4 h-4"></i> 新建用户
+          </button>
+        </div>
+
+        <div class="card overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-[#f9fafb] text-[#667085] border-b border-[#e4e7ec]">
+                <tr>
+                  <th class="px-4 py-3 w-10"><input id="userSelectAll" type="checkbox" class="accent-[#1677ff]" /></th>
+                  <th class="px-4 py-3 font-medium">用户</th>
+                  <th class="px-4 py-3 font-medium">部门</th>
+                  <th class="px-4 py-3 font-medium">角色（紧凑折叠防错行）</th>
+                  <th class="px-4 py-3 font-medium">状态</th>
+                  <th class="px-5 py-3 font-medium text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody id="usersTbody" class="divide-y divide-[#edf0f3]"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBPAGE 3C: Roles & Permission Matrix (Left Role List + Right Visual Matrix!) -->
+      <div id="org-panel-roles" class="hidden grid grid-cols-1 lg:grid-cols-[290px_minmax(0,1fr)] gap-5 items-start">
+        <div class="card overflow-hidden">
+          <div class="card-head flex items-center justify-between">
+            <span class="text-sm font-semibold">角色列表</span>
+            <span class="text-xs text-[#667085]">4 个角色</span>
+          </div>
+          <div id="roleSidebarList" class="p-2.5 space-y-1.5"></div>
+        </div>
+
+        <div class="card overflow-hidden">
+          <div class="card-head flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="roleDetailTitle" class="text-sm font-bold text-[#101828]">超级管理员</h2>
+              <p id="roleDetailDesc" class="text-xs text-[#667085]">拥有全平台所有功能与数据权限</p>
+            </div>
+            <button id="saveRoleBtn" class="px-4 py-2 rounded-lg bg-[#1677ff] hover:bg-[#175cd3] text-white text-xs font-medium">保存权限配置</button>
+          </div>
+          <div class="p-5 space-y-5">
+            <!-- Data Scope Visual Selector Cards -->
+            <div>
+              <div class="text-xs font-semibold text-[#344054] mb-2">数据权限范围 (Data Scope)</div>
+              <div id="dataScopeCards" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5"></div>
+            </div>
+            <!-- Module-Grouped Permission Matrix -->
+            <div>
+              <div class="text-xs font-semibold text-[#344054] mb-2.5">功能权限矩阵（按业务模块分组）</div>
+              <div id="permModuleGroups" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBPAGE 3D: Audit Logs (Clean Table + Diff Slide-over Drawer) -->
+      <div id="org-panel-audit" class="hidden space-y-4">
+        <div class="card px-4 py-3 flex flex-wrap items-center gap-2.5">
+          <input id="auditSearchInput" type="text" placeholder="搜索操作人、资源或动作..." class="h-9 px-3 rounded-lg border border-[#d0d5dd] text-xs w-64 focus:outline-none focus:border-[#1677ff]" />
+          <select id="auditActionFilter" class="h-9 px-3 rounded-lg border border-[#d0d5dd] bg-white text-xs">
+            <option value="ALL">全部操作类型</option>
+            <option value="CREATE">新建 (CREATE)</option>
+            <option value="UPDATE">变更 (UPDATE)</option>
+            <option value="DELETE">删除 (DELETE)</option>
+          </select>
+        </div>
+        <div class="card overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-[#f9fafb] text-[#667085] border-b border-[#e4e7ec]">
+                <tr>
+                  <th class="px-5 py-3 font-medium">时间</th>
+                  <th class="px-4 py-3 font-medium">操作人</th>
+                  <th class="px-4 py-3 font-medium">动作</th>
+                  <th class="px-4 py-3 font-medium">变更摘要</th>
+                  <th class="px-4 py-3 font-medium">来源 IP</th>
+                  <th class="px-5 py-3 font-medium text-right">详情</th>
+                </tr>
+              </thead>
+              <tbody id="auditTbody" class="divide-y divide-[#edf0f3]"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== UNIVERSAL SLIDE-OVER DRAWER (Config / Git / Audit Diff) ==================== -->
+  <div id="drawerBackdrop" class="fixed inset-0 z-40 bg-slate-900/35 hidden"></div>
+  <aside id="sideDrawer" class="drawer-panel fixed top-0 right-0 z-50 h-screen w-full max-w-lg bg-white border-l border-[#e4e7ec] shadow-2xl flex flex-col translate-x-full">
+    <div class="px-5 py-4 border-b border-[#edf0f3] flex items-center justify-between bg-[#fcfdfd]">
+      <div>
+        <h3 id="drawerTitle" class="text-sm font-bold text-[#101828]">配置抽屉</h3>
+        <p id="drawerSub" class="text-xs text-[#667085] mt-0.5"></p>
+      </div>
+      <button id="closeDrawerBtn" class="p-1.5 rounded-lg text-[#667085] hover:bg-[#f2f4f7]"><i data-lucide="x" class="w-4 h-4"></i></button>
+    </div>
+    <div id="drawerContent" class="flex-1 overflow-y-auto p-5 space-y-4"></div>
+    <div id="drawerFooter" class="px-5 py-3.5 border-t border-[#edf0f3] bg-[#f9fafb] flex items-center justify-end gap-2"></div>
+  </aside>
+
+  <script>
+    // ==================== STATE ====================
+    const state = {
+      topNav: 'lookup',
+      lookupMode: 'package',
+      lookupSevFilter: 'ALL',
+      selectedLookupIdx: 0,
+      credTab: 'git',
+      gitPlatformFilter: 'ALL',
+      intCatFilter: 'ALL',
+      orgTab: 'depts',
+      selectedDeptId: 1,
+      selectedRoleCode: 'super_admin',
+      selectedUserIds: new Set(),
+
+      lookupResults: [],
+      gitCredentials: [
+        { id: 1, name: '电商研发内网 GitLab 只读 Token', platform: 'GitLab', auth: 'HTTP_TOKEN', url: 'https://gitlab.internal.corp/ecommerce-group/core-services', dept: '电商研发中心', status: 'OK', latency: '84ms', updated: '2026-12-03' },
+        { id: 2, name: 'GitHub Enterprise 部署 SSH Key', platform: 'GitHub', auth: 'SSH_KEY', url: 'git@github.com:MichaelWalkerx/SCAgent.git', dept: '安全工程部', status: 'OK', latency: '118ms', updated: '2026-12-02' },
+        { id: 3, name: 'Gitee 开源镜像同步 Token', platform: 'Gitee', auth: 'HTTP_TOKEN', url: 'https://gitee.com/enterprise-sec/third-party-mirrors', dept: '基础架构部', status: 'WARN', latency: '待复检', updated: '2026-11-18' },
+        { id: 4, name: 'AI 平台私有仓库访问凭证', platform: 'GitLab', auth: 'HTTP_BASIC', url: 'https://gitlab.internal.corp/ai-platform/model-serving', dept: 'AI 平台部', status: 'OK', latency: '62ms', updated: '2026-12-01' },
+      ],
+      integrations: [
+        { key: 'osv', cat: 'VULN', name: 'OSV.dev 批量漏洞库', desc: 'Google 开源漏洞数据库，支持 POST /v1/querybatch 毫秒级批量查询', enabled: true, endpoint: 'https://api.osv.dev/v1', secret: '', statusText: '已连通 · 92ms' },
+        { key: 'ghsa', cat: 'VULN', name: 'GitHub Advisory (GHSA)', desc: '覆盖 Maven/npm/PyPI/Go 审核漏洞与 Malware 供应链投毒情报', enabled: true, endpoint: 'https://api.github.com/advisories', secret: 'ghp_9xK2••••••••••••••', statusText: '已连通 · 146ms' },
+        { key: 'snyk', cat: 'VULN', name: 'Snyk REST API', desc: '基于标准 PURL 的企业级漏洞情报源，内置令牌桶限流与 429 退避', enabled: false, endpoint: 'https://api.snyk.io/rest/orgs/{org_id}', secret: 'snyk_4mQ8••••••••••••', statusText: '已停用' },
+        { key: 'llm', cat: 'AI', name: 'OpenAI 兼容大模型引擎', desc: '驱动 ReAct 代码可达性研判、残缺 POM 补全与升级 Patch 生成', enabled: true, endpoint: 'https://api.openai.com/v1 · gpt-4o-mini', secret: 'sk-proj-7zP1••••••••••', statusText: 'Agent 就绪 · 320ms' },
+        { key: 'webhook', cat: 'NOTIFY', name: '飞书 / 企微高危告警推送', desc: '扫描命中 CRITICAL 漏洞时自动推送摘要卡片至安全响应群', enabled: false, endpoint: 'https://open.feishu.cn/open-apis/bot/v2/hook/...', secret: '', statusText: '未配置' },
+      ],
+      departments: [
+        { id: 1, parent_id: 0, ancestors: '0', name: '星辰科技总公司', code: 'ROOT', leader: '张明远' },
+        { id: 2, parent_id: 1, ancestors: '0,1', name: '安全工程与合规治理部', code: 'SEC-ENG', leader: '李思琪' },
+        { id: 3, parent_id: 1, ancestors: '0,1', name: '电商核心研发中心', code: 'ECOM', leader: '陈浩然' },
+        { id: 4, parent_id: 3, ancestors: '0,1,3', name: '订单交易与支付结算研发组', code: 'ECOM-PAY', leader: '周宇轩' },
+        { id: 5, parent_id: 1, ancestors: '0,1', name: 'AI 平台与数据智能部', code: 'AI-DATA', leader: '王艺涵' },
+      ],
+      users: [
+        { id: 1, name: '张明远', username: 'zhangmy', email: 'zhangmy@corp.io', dept_id: 2, roles: ['超级管理员', '安全管理员'], status: 1 },
+        { id: 2, name: '李思琪', username: 'lisq', email: 'lisq@corp.io', dept_id: 2, roles: ['安全管理员', '只读审计员', '研发工程师'], status: 1 },
+        { id: 3, name: '陈浩然', username: 'chenhr', email: 'chenhr@corp.io', dept_id: 3, roles: ['研发工程师'], status: 1 },
+        { id: 4, name: '周宇轩', username: 'zhouyx', email: 'zhouyx@corp.io', dept_id: 4, roles: ['研发工程师'], status: 1 },
+        { id: 5, name: '王艺涵', username: 'wangyh', email: 'wangyh@corp.io', dept_id: 5, roles: ['研发工程师', '只读审计员'], status: 1 },
+      ],
+      roles: [
+        { code: 'super_admin', name: '超级管理员', scope: 'ALL', desc: '全局最高权限，覆盖全部部门数据与系统集成管理', perms: ['task:read','task:create','task:delete','vuln:read','vuln:triage','sbom:export','ai:analyze','git:write','int:manage','dept:manage','user:manage','role:manage'] },
+        { code: 'sec_admin', name: '安全管理员', scope: 'DEPT_AND_CHILD', desc: '负责本部门及子部门漏洞治理、AI 研判与情报源配置', perms: ['task:read','task:create','task:delete','vuln:read','vuln:triage','sbom:export','ai:analyze','git:write','int:manage'] },
+        { code: 'developer', name: '研发工程师', scope: 'DEPT_ONLY', desc: '可创建本部门扫描任务、查看漏洞并触发 AI 修复建议', perms: ['task:read','task:create','vuln:read','vuln:triage','sbom:export','ai:analyze','git:write'] },
+        { code: 'auditor', name: '只读审计员', scope: 'ALL', desc: '全公司只读视角，支持导出 SBOM 与查看操作审计', perms: ['task:read','vuln:read','sbom:export'] },
+      ],
+      permModules: [
+        { mod: '扫描任务', items: [{ code: 'task:read', label: '查看任务' }, { code: 'task:create', label: '创建/启动任务' }, { code: 'task:delete', label: '删除任务' }] },
+        { mod: '漏洞与 AI 研判', items: [{ code: 'vuln:read', label: '查看漏洞清单' }, { code: 'vuln:triage', label: '人工处置/标记误报' }, { code: 'sbom:export', label: '导出 CycloneDX' }, { code: 'ai:analyze', label: '触发 AI 深度分析' }] },
+        { mod: '凭证与集成', items: [{ code: 'git:write', label: '管理 Git 凭证' }, { code: 'int:manage', label: '配置情报源与 LLM' }] },
+        { mod: '组织与权限', items: [{ code: 'dept:manage', label: '部门架构管理' }, { code: 'user:manage', label: '用户账号管理' }, { code: 'role:manage', label: '角色权限分配' }] },
+      ],
+      auditLogs: [
+        { id: 1, time: '2026-12-04 01:12:08', user: 'zhangmy', action: 'UPDATE', summary: '修改角色 [研发工程师] 的数据范围', resource: 'role:developer', ip: '10.24.18.42', before: { data_scope: 'SELF_ONLY', perms: ['task:read', 'vuln:read'] }, after: { data_scope: 'DEPT_ONLY', perms: ['task:read', 'task:create', 'vuln:read', 'ai:analyze'] } },
+        { id: 2, time: '2026-12-04 00:48:33', user: 'lisq', action: 'CREATE', summary: '新建 Git 凭证 [GitHub Enterprise 部署 SSH Key]', resource: 'git_config:2', ip: '10.24.19.11', before: null, after: { name: 'GitHub Enterprise 部署 SSH Key', auth_type: 'SSH_KEY', encrypted: true } },
+        { id: 3, time: '2026-12-03 22:15:19', user: 'chenhr', action: 'UPDATE', summary: '标记漏洞 CVE-2021-23337 为误报 (FALSE_POSITIVE)', resource: 'task_vuln:1003', ip: '10.24.31.7', before: { triage_status: 'OPEN' }, after: { triage_status: 'FALSE_POSITIVE', comment: 'AI 研判未调用 _.template' } },
+        { id: 4, time: '2026-12-03 19:02:44', user: 'zhangmy', action: 'DELETE', summary: '删除已失效的测试部门 [临时外包组]', resource: 'dept:9', ip: '10.24.18.42', before: { name: '临时外包组', code: 'TEMP-OUT' }, after: null },
+      ]
+    };
+
+    const LOOKUP_CATALOG = {
+      'pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1': [
+        { id: 'CVE-2021-44228', alias: 'GHSA-jfh8-c2jp-5v3q', sev: 'CRITICAL', cvss: 10.0, sources: ['OSV.dev', 'GitHub GHSA', 'Snyk'], range: '>=2.0-beta9, <2.15.0', fixed: '2.17.1', title: 'Apache Log4j2 JNDI 远程代码执行漏洞 (Log4Shell)', desc: 'Log4j2 在处理包含 ${jndi:ldap://...} 的日志消息时会发起远程类加载，攻击者可在未授权条件下执行任意代码。', fixCmd: '<version>2.17.1</version>' },
+        { id: 'CVE-2021-45046', alias: 'GHSA-7rjr-3q55-vv33', sev: 'CRITICAL', cvss: 9.0, sources: ['OSV.dev', 'GitHub GHSA'], range: '>=2.0-beta9, <2.16.0', fixed: '2.17.1', title: 'Log4j2 Thread Context Map 拒绝服务与 RCE 绕过', desc: '当日志配置使用非默认 Pattern Layout（如 ${ctx:loginId}）时，2.15.0 的修复仍可被构造输入绕过。', fixCmd: '<version>2.17.1</version>' },
+        { id: 'CVE-2021-45105', alias: 'GHSA-p6xc-xr62-6r2g', sev: 'HIGH', cvss: 7.5, sources: ['OSV.dev', 'Snyk'], range: '>=2.0-beta9, <2.17.0', fixed: '2.17.1', title: 'Log4j2 无限递归查找导致拒绝服务 (DoS)', desc: '恶意的递归变量替换会导致 StackOverflowError 并使 JVM 进程崩溃。', fixCmd: '<version>2.17.1</version>' },
+      ],
+      'pkg:npm/lodash@4.17.20': [
+        { id: 'CVE-2021-23337', alias: 'GHSA-35jh-r3h4-6jhm', sev: 'HIGH', cvss: 7.2, sources: ['OSV.dev', 'GitHub GHSA', 'Snyk'], range: '<4.17.21', fixed: '4.17.21', title: 'Lodash template 函数命令注入漏洞', desc: '当用户可控参数传入 _.template 的 variable 选项时，可能触发任意 JS 代码注入。', fixCmd: 'npm install lodash@4.17.21' },
+        { id: 'CVE-2020-28500', alias: 'GHSA-29mw-wpgm-hmr9', sev: 'MEDIUM', cvss: 5.3, sources: ['OSV.dev', 'Snyk'], range: '<4.17.21', fixed: '4.17.21', title: 'Lodash trim / toNumber 正则回溯 ReDoS', desc: '构造超长空白字符串输入到 trim 系列方法会导致事件循环阻塞。', fixCmd: 'npm install lodash@4.17.21' },
+      ],
+      'pkg:pypi/django@4.2.7': [
+        { id: 'CVE-2024-42005', alias: 'GHSA-33c5-9fx5-6vrf', sev: 'CRITICAL', cvss: 9.1, sources: ['OSV.dev', 'GitHub GHSA', 'Snyk'], range: '>=4.2, <4.2.15', fixed: '4.2.15', title: 'Django QuerySet.values() JSONField SQL 注入', desc: '使用未经白名单校验的字典键调用 QuerySet.values() 或 values_list() 可能导致 SQL 注入。', fixCmd: 'pip install "django>=4.2.15,<4.3"' },
+      ]
+    };
+
+    const SEV_STYLE = {
+      CRITICAL: { label: '严重', badge: 'bg-[#f04438] text-white', soft: 'bg-red-50 text-[#f04438] border-red-200' },
+      HIGH:     { label: '高危', badge: 'bg-[#f79009] text-white', soft: 'bg-amber-50 text-amber-700 border-amber-200' },
+      MEDIUM:   { label: '中危', badge: 'bg-[#1677ff] text-white', soft: 'bg-[#edf4ff] text-[#175cd3] border-blue-200' },
+      LOW:      { label: '低危', badge: 'bg-[#667085] text-white', soft: 'bg-slate-100 text-slate-600 border-slate-200' },
+    };
+
+    function toast(msg, type = 'info') {
+      const box = document.getElementById('toastBox');
+      const cls = type === 'success' ? 'bg-[#12b76a] text-white' : type === 'error' ? 'bg-[#f04438] text-white' : 'bg-[#101828] text-white';
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium ${cls}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 220); }, 2500);
+    }
+
+    function esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+    // ==================== NAVIGATION ====================
+    function switchTopNav(key) {
+      state.topNav = key;
+      document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+      document.getElementById(`page-${key}`).classList.remove('hidden');
+      document.querySelectorAll('[data-top-nav]').forEach(b => b.classList.toggle('active', b.getAttribute('data-top-nav') === key));
+      if (key === 'lookup') runLookup();
+      if (key === 'credentials') renderCredentials();
+      if (key === 'org') renderOrg();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // ==================== PAGE 1: LOOKUP ====================
+    function currentLookupPurl() {
+      if (state.lookupMode === 'purl') return document.getElementById('lkPurlInput').value.trim();
+      const eco = document.getElementById('lkEco').value;
+      const pkg = document.getElementById('lkPkg').value.trim();
+      const ver = document.getElementById('lkVer').value.trim();
+      return `pkg:${eco}/${pkg}@${ver}`;
+    }
+
+    function runLookup() {
+      const purl = currentLookupPurl();
+      const activeProvs = Array.from(document.querySelectorAll('.lk-prov:checked')).map(c => c.value);
+      const provNames = { osv: 'OSV.dev', ghsa: 'GitHub GHSA', snyk: 'Snyk' };
+      const allowedNames = new Set(activeProvs.map(p => provNames[p]));
+
+      const raw = LOOKUP_CATALOG[purl] || [
+        { id: 'OSV-SAFE-CHECK', alias: 'NO-CVE', sev: 'LOW', cvss: 0.0, sources: ['OSV.dev'], range: 'N/A', fixed: '当前版本安全', title: `针对 ${purl} 未检出已知中高危漏洞`, desc: '已并发检索所有启用情报源，暂未发现高危安全公告。', fixCmd: '# 无需升级' }
+      ];
+      state.lookupResults = raw.filter(r => r.sources.some(s => allowedNames.has(s)));
+      state.selectedLookupIdx = 0;
+      renderLookupResults(purl);
+    }
+
+    function renderLookupResults(purl) {
+      const all = state.lookupResults;
+      const counts = { ALL: all.length, CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0 };
+      all.forEach(v => { if (counts[v.sev] !== undefined) counts[v.sev]++; });
+      const minFix = all.find(v => v.fixed && v.fixed !== '当前版本安全')?.fixed || '—';
+
+      document.getElementById('lkSummaryStrip').innerHTML = `
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs text-[#667085]">查询坐标:</span>
+          <code class="px-2 py-0.5 rounded bg-[#f2f4f7] text-[#101828] mono text-xs font-medium">${esc(purl)}</code>
+          <span class="text-xs text-[#667085] ml-2">推荐最小安全版本:</span>
+          <span class="px-2 py-0.5 rounded bg-emerald-50 text-[#12b76a] border border-emerald-200 mono text-xs font-semibold">${esc(minFix)}</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          ${['ALL','CRITICAL','HIGH','MEDIUM','LOW'].map(k => {
+            const act = state.lookupSevFilter === k;
+            const lbl = k === 'ALL' ? `全部 (${counts.ALL})` : `${SEV_STYLE[k].label} (${counts[k]})`;
+            return `<button data-lk-sev="${k}" class="px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${act ? 'bg-[#1677ff] text-white border-[#1677ff]' : 'bg-white text-[#475467] border-[#d0d5dd] hover:bg-[#f2f4f7]'}">${lbl}</button>`;
+          }).join('')}
+        </div>
+      `;
+
+      const filtered = state.lookupSevFilter === 'ALL' ? all : all.filter(v => v.sev === state.lookupSevFilter);
+      if (state.selectedLookupIdx >= filtered.length) state.selectedLookupIdx = 0;
+
+      const listEl = document.getElementById('lkResultList');
+      const detailEl = document.getElementById('lkResultDetail');
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="card p-8 text-center text-xs text-[#667085]">当前筛选条件下无匹配漏洞</div>`;
+        detailEl.innerHTML = `<div class="p-10 text-center text-xs text-[#667085]">请选择左侧漏洞查看详情</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((v, idx) => {
+        const st = SEV_STYLE[v.sev] || SEV_STYLE.LOW;
+        const act = idx === state.selectedLookupIdx;
+        return `
+          <button data-lk-select="${idx}" class="w-full text-left card p-4 transition-all ${act ? 'ring-2 ring-[#1677ff] border-[#1677ff] bg-[#edf4ff]/30' : 'hover:border-[#98a2b3]'}">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded text-[11px] font-semibold ${st.badge}">${st.label}</span>
+                <span class="mono font-bold text-sm text-[#101828]">${v.id}</span>
+              </div>
+              <span class="mono text-xs font-semibold text-[#344054]">CVSS ${v.cvss.toFixed(1)}</span>
+            </div>
+            <div class="text-xs font-medium text-[#344054] line-clamp-1">${esc(v.title)}</div>
+            <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div class="flex items-center gap-1">${v.sources.map(s => `<span class="px-1.5 py-0.5 rounded bg-[#f2f4f7] text-[#475467]">${s}</span>`).join('')}</div>
+              <span class="mono text-[#12b76a] font-semibold">修复: ${esc(v.fixed)}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      const sel = filtered[state.selectedLookupIdx];
+      const st = SEV_STYLE[sel.sev] || SEV_STYLE.LOW;
+      detailEl.innerHTML = `
+        <div class="card-head flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="px-2.5 py-0.5 rounded text-xs font-semibold ${st.badge}">${st.label} · CVSS ${sel.cvss.toFixed(1)}</span>
+            <span class="mono font-bold text-base text-[#101828]">${sel.id}</span>
+            <span class="mono text-xs text-[#667085]">${sel.alias}</span>
+          </div>
+          <button data-copy-fix="${esc(sel.fixCmd)}" class="px-3 py-1.5 rounded-lg border border-[#d0d5dd] bg-white hover:bg-[#f2f4f7] text-xs font-medium text-[#344054] inline-flex items-center gap-1.5">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i> 复制修复命令
+          </button>
+        </div>
+        <div class="p-5 space-y-4">
+          <div>
+            <h3 class="text-sm font-bold text-[#101828]">${esc(sel.title)}</h3>
+            <p class="text-xs text-[#475467] mt-1.5 leading-relaxed">${esc(sel.desc)}</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-[#f6f8fb] border border-[#edf0f3] text-xs">
+            <div><span class="text-[#667085] block mb-0.5">受影响版本范围</span><span class="mono font-semibold text-[#101828]">${esc(sel.range)}</span></div>
+            <div><span class="text-[#667085] block mb-0.5">推荐最小修复版本</span><span class="mono font-semibold text-[#12b76a]">${esc(sel.fixed)}</span></div>
+            <div><span class="text-[#667085] block mb-0.5">命中情报源</span><span class="font-medium text-[#175cd3]">${sel.sources.join(' · ')}</span></div>
+          </div>
+          <div>
+            <div class="text-xs font-semibold text-[#344054] mb-1.5">快速修复参考</div>
+            <pre class="p-3 rounded-lg bg-[#101828] text-slate-100 mono text-xs overflow-x-auto">${esc(sel.fixCmd)}</pre>
+          </div>
+        </div>
+      `;
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // ==================== PAGE 2: CREDENTIALS & INTEGRATIONS ====================
+    function renderCredentials() {
+      document.querySelectorAll('.cred-tab-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-cred-tab') === state.credTab));
+      document.getElementById('cred-panel-git').classList.toggle('hidden', state.credTab !== 'git');
+      document.getElementById('cred-panel-integrations').classList.toggle('hidden', state.credTab !== 'integrations');
+
+      // Git stats
+      document.getElementById('gitStatTotal').textContent = state.gitCredentials.length;
+      document.getElementById('gitStatOk').textContent = state.gitCredentials.filter(g => g.status === 'OK').length;
+      document.getElementById('gitStatWarn').textContent = state.gitCredentials.filter(g => g.status !== 'OK').length;
+
+      const kw = (document.getElementById('gitSearchInput').value || '').trim().toLowerCase();
+      const gList = state.gitCredentials.filter(g => {
+        if (state.gitPlatformFilter !== 'ALL' && g.platform !== state.gitPlatformFilter) return false;
+        if (kw && !(g.name.toLowerCase().includes(kw) || g.url.toLowerCase().includes(kw))) return false;
+        return true;
+      });
+
+      document.getElementById('gitCardsGrid').innerHTML = gList.map(g => `
+        <div class="card p-5 flex flex-col justify-between gap-4 hover:border-[#98a2b3] transition-colors">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2 py-0.5 rounded-md bg-[#edf4ff] text-[#175cd3] text-[11px] font-semibold">${g.platform}</span>
+                <span class="px-2 py-0.5 rounded-md bg-[#f2f4f7] text-[#475467] mono text-[11px]">${g.auth}</span>
+                <span class="text-[11px] text-[#667085]">${g.dept}</span>
+              </div>
+              <h3 class="text-sm font-bold text-[#101828] mt-2 truncate">${esc(g.name)}</h3>
+            </div>
+            <span class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium ${g.status === 'OK' ? 'bg-emerald-50 text-[#12b76a] border border-emerald-200' : 'bg-amber-50 text-[#f79009] border border-amber-200'}">
+              ● ${g.status === 'OK' ? `可用 (${g.latency})` : '待复检'}
+            </span>
+          </div>
+
+          <div class="px-3 py-2 rounded-lg bg-[#f6f8fb] border border-[#edf0f3] flex items-center justify-between gap-2">
+            <span class="mono text-xs text-[#475467] truncate" title="${esc(g.url)}">${esc(g.url)}</span>
+            <span class="shrink-0 text-[11px] text-[#12b76a] font-medium">AES-256</span>
+          </div>
+
+          <div class="flex items-center justify-between pt-2 border-t border-[#edf0f3] text-xs">
+            <span class="text-[#667085]">更新于 ${g.updated}</span>
+            <div class="flex items-center gap-2">
+              <button data-git-test="${g.id}" class="px-2.5 py-1 rounded-md border border-blue-200 bg-[#edf4ff] text-[#175cd3] hover:bg-blue-100 font-medium">测试连接</button>
+              <button data-git-del="${g.id}" class="px-2.5 py-1 rounded-md text-[#f04438] hover:bg-red-50 font-medium">删除</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      // Integrations Grid
+      const iList = state.intCatFilter === 'ALL' ? state.integrations : state.integrations.filter(i => i.cat === state.intCatFilter);
+      document.getElementById('intCardsGrid').innerHTML = iList.map(ig => `
+        <div class="card p-5 flex flex-col justify-between gap-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-bold text-[#101828]">${ig.name}</h3>
+              </div>
+              <p class="text-xs text-[#667085] mt-1 leading-relaxed">${ig.desc}</p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+              <input type="checkbox" data-int-toggle="${ig.key}" ${ig.enabled ? 'checked' : ''} class="w-4 h-4 accent-[#1677ff]" />
+            </label>
+          </div>
+          <div class="px-3 py-2 rounded-lg bg-[#f6f8fb] border border-[#edf0f3] mono text-[11px] text-[#475467] truncate">${esc(ig.endpoint)}</div>
+          <div class="flex items-center justify-between pt-2 border-t border-[#edf0f3] text-xs">
+            <span class="${ig.enabled ? 'text-[#12b76a]' : 'text-[#667085]'} font-medium">● ${ig.enabled ? ig.statusText : '已停用'}</span>
+            <button data-int-config="${ig.key}" class="px-3 py-1 rounded-md border border-[#d0d5dd] bg-white hover:bg-[#f2f4f7] text-[#344054] font-medium">配置密钥</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ==================== PAGE 3: ORGANIZATION & IAM ====================
+    function renderOrg() {
+      document.querySelectorAll('.org-tab-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-org-tab') === state.orgTab));
+      ['depts', 'users', 'roles', 'audit'].forEach(k => {
+        document.getElementById(`org-panel-${k}`).classList.toggle('hidden', state.orgTab !== k);
+      });
+
+      // 3A: Dept Tree
+      const dkw = (document.getElementById('deptTreeSearch').value || '').trim().toLowerCase();
+      document.getElementById('deptTreeList').innerHTML = state.departments
+        .filter(d => !dkw || d.name.toLowerCase().includes(dkw) || d.code.toLowerCase().includes(dkw))
+        .map(d => {
+          const depth = d.ancestors.split(',').length - 1;
+          const act = d.id === state.selectedDeptId;
+          const count = state.users.filter(u => u.dept_id === d.id).length;
+          return `
+            <button data-pick-dept="${d.id}" style="padding-left:${10 + depth * 14}px" class="w-full text-left py-2 pr-2.5 rounded-lg text-xs flex items-center justify-between gap-2 transition-colors ${act ? 'bg-[#edf4ff] text-[#175cd3] font-semibold' : 'text-[#344054] hover:bg-[#f2f4f7]'}">
+              <span class="truncate" title="${esc(d.name)}">${depth > 0 ? '└ ' : ''}${esc(d.name)}</span>
+              <span class="shrink-0 px-1.5 py-0.5 rounded bg-white border border-[#e4e7ec] text-[10px] text-[#667085]">${count}</span>
+            </button>
+          `;
+        }).join('');
+
+      const selDept = state.departments.find(d => d.id === state.selectedDeptId) || state.departments[0];
+      const prefix = selDept.id === 1 ? '0' : `${selDept.ancestors},${selDept.id}`;
+      const deptIds = new Set(state.departments.filter(d => d.id === selDept.id || d.ancestors.startsWith(prefix)).map(d => d.id));
+      const deptUsers = state.users.filter(u => deptIds.has(u.dept_id));
+
+      document.getElementById('deptDetailHeader').innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-bold text-[#101828]">${esc(selDept.name)}</h2>
+              <span class="px-2 py-0.5 rounded bg-[#f2f4f7] mono text-[11px] text-[#475467]">${selDept.code}</span>
+            </div>
+            <div class="text-xs text-[#667085] mt-1 flex flex-wrap gap-4">
+              <span>负责人: <strong class="text-[#344054]">${selDept.leader}</strong></span>
+              <span>物化路径: <code class="mono text-[#344054]">${selDept.ancestors}</code></span>
+              <span>覆盖人数: <strong class="text-[#1677ff]">${deptUsers.length} 人</strong></span>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('deptMemberCountBadge').textContent = `共 ${deptUsers.length} 人`;
+      document.getElementById('deptMembersTbody').innerHTML = deptUsers.map(u => {
+        const d = state.departments.find(x => x.id === u.dept_id);
+        return `
+          <tr class="hover:bg-[#f9fafb]">
+            <td class="px-5 py-3">
+              <div class="flex items-center gap-2.5">
+                <div class="w-7 h-7 rounded-full bg-[#edf4ff] text-[#175cd3] flex items-center justify-center font-bold text-[11px]">${u.name[0]}</div>
+                <div><div class="font-semibold text-[#101828]">${esc(u.name)}</div><div class="mono text-[11px] text-[#667085]">@${u.username}</div></div>
+              </div>
+            </td>
+            <td class="px-4 py-3 text-[#475467]">${d ? esc(d.name) : '-'}</td>
+            <td class="px-4 py-3">${renderCompactRoles(u.roles)}</td>
+            <td class="px-4 py-3">${u.status === 1 ? '<span class="text-[#12b76a] font-medium">● 正常</span>' : '<span class="text-[#667085]">● 停用</span>'}</td>
+          </tr>
+        `;
+      }).join('');
+
+      // 3B: Users Table
+      const deptSel = document.getElementById('userDeptFilter');
+      if (!deptSel.options.length) {
+        deptSel.innerHTML = `<option value="ALL">全部部门</option>` + state.departments.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('');
+      }
+      const ukw = (document.getElementById('userSearchInput').value || '').trim().toLowerCase();
+      const udf = deptSel.value;
+      const uList = state.users.filter(u => {
+        if (udf !== 'ALL' && String(u.dept_id) !== udf) return false;
+        if (ukw && !(u.name.toLowerCase().includes(ukw) || u.username.toLowerCase().includes(ukw) || u.email.toLowerCase().includes(ukw))) return false;
+        return true;
+      });
+      document.getElementById('usersTbody').innerHTML = uList.map(u => {
+        const d = state.departments.find(x => x.id === u.dept_id);
+        const checked = state.selectedUserIds.has(u.id);
+        return `
+          <tr class="hover:bg-[#f9fafb]">
+            <td class="px-4 py-3"><input type="checkbox" data-user-chk="${u.id}" ${checked ? 'checked' : ''} class="accent-[#1677ff]" /></td>
+            <td class="px-4 py-3">
+              <div class="flex items-center gap-2.5">
+                <div class="w-7 h-7 rounded-full bg-[#edf4ff] text-[#175cd3] flex items-center justify-center font-bold text-[11px]">${u.name[0]}</div>
+                <div><div class="font-semibold text-[#101828]">${esc(u.name)}</div><div class="mono text-[11px] text-[#667085]">${u.email}</div></div>
+              </div>
+            </td>
+            <td class="px-4 py-3 text-[#475467]">${d ? esc(d.name) : '-'}</td>
+            <td class="px-4 py-3">${renderCompactRoles(u.roles)}</td>
+            <td class="px-4 py-3">${u.status === 1 ? '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-[#12b76a] font-medium">正常</span>' : '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-[#667085]">已停用</span>'}</td>
+            <td class="px-5 py-3 text-right">
+              <button data-user-toggle="${u.id}" class="text-[#1677ff] hover:underline font-medium">${u.status === 1 ? '停用' : '启用'}</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      const batchBar = document.getElementById('userBatchBar');
+      batchBar.classList.toggle('hidden', state.selectedUserIds.size === 0);
+      batchBar.classList.toggle('flex', state.selectedUserIds.size > 0);
+      document.getElementById('userSelectedCount').textContent = `已选 ${state.selectedUserIds.size} 人`;
+
+      // 3C: Roles & Permission Matrix
+      document.getElementById('roleSidebarList').innerHTML = state.roles.map(r => {
+        const act = r.code === state.selectedRoleCode;
+        return `
+          <button data-pick-role="${r.code}" class="w-full text-left p-3 rounded-xl border transition-all ${act ? 'border-[#1677ff] bg-[#edf4ff]/60' : 'border-transparent hover:bg-[#f2f4f7]'}">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-[#101828]">${r.name}</span>
+              <span class="mono text-[10px] px-1.5 py-0.5 rounded bg-white border border-[#e4e7ec] text-[#475467]">${r.scope}</span>
+            </div>
+            <div class="text-[11px] text-[#667085] mt-1 line-clamp-1">${r.desc}</div>
+          </button>
+        `;
+      }).join('');
+
+      const activeRole = state.roles.find(r => r.code === state.selectedRoleCode) || state.roles[0];
+      document.getElementById('roleDetailTitle').textContent = `${activeRole.name} (${activeRole.code})`;
+      document.getElementById('roleDetailDesc').textContent = activeRole.desc;
+
+      const scopes = [
+        { k: 'ALL', t: '全部数据', d: '跨部门全局可见' },
+        { k: 'DEPT_AND_CHILD', t: '本部门及下级', d: '含所有子部门数据' },
+        { k: 'DEPT_ONLY', t: '仅本部门', d: '严格本部门隔离' },
+        { k: 'SELF_ONLY', t: '仅本人创建', d: '最小权限范围' },
+      ];
+      document.getElementById('dataScopeCards').innerHTML = scopes.map(sc => {
+        const act = activeRole.scope === sc.k;
+        return `
+          <button data-pick-scope="${sc.k}" class="text-left p-3 rounded-xl border transition-all ${act ? 'border-[#1677ff] bg-[#edf4ff] ring-1 ring-[#1677ff]' : 'border-[#e4e7ec] bg-white hover:border-[#98a2b3]'}">
+            <div class="text-xs font-bold ${act ? 'text-[#175cd3]' : 'text-[#101828]'}">${sc.t}</div>
+            <div class="text-[11px] text-[#667085] mt-0.5">${sc.d}</div>
+          </button>
+        `;
+      }).join('');
+
+      document.getElementById('permModuleGroups').innerHTML = state.permModules.map(g => `
+        <div class="p-4 rounded-xl border border-[#e4e7ec] bg-[#fcfdfd] space-y-2.5">
+          <div class="text-xs font-bold text-[#101828] pb-2 border-b border-[#edf0f3]">${g.mod}</div>
+          <div class="space-y-2">
+            ${g.items.map(it => `
+              <label class="flex items-center justify-between text-xs cursor-pointer">
+                <span class="text-[#344054]">${it.label} <code class="mono text-[10px] text-[#667085] ml-1">${it.code}</code></span>
+                <input type="checkbox" data-perm-chk="${it.code}" ${activeRole.perms.includes(it.code) ? 'checked' : ''} class="w-4 h-4 accent-[#1677ff]" />
+              </label>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      // 3D: Audit Logs
+      const akw = (document.getElementById('auditSearchInput').value || '').trim().toLowerCase();
+      const aAct = document.getElementById('auditActionFilter').value;
+      const aList = state.auditLogs.filter(a => {
+        if (aAct !== 'ALL' && a.action !== aAct) return false;
+        if (akw && !(a.user.toLowerCase().includes(akw) || a.summary.toLowerCase().includes(akw) || a.resource.toLowerCase().includes(akw))) return false;
+        return true;
+      });
+      const actBadge = { CREATE: 'bg-emerald-50 text-[#12b76a]', UPDATE: 'bg-[#edf4ff] text-[#175cd3]', DELETE: 'bg-red-50 text-[#f04438]' };
+      document.getElementById('auditTbody').innerHTML = aList.map(a => `
+        <tr class="hover:bg-[#f9fafb]">
+          <td class="px-5 py-3 mono text-[#667085] whitespace-nowrap">${a.time}</td>
+          <td class="px-4 py-3 font-medium text-[#101828]">@${a.user}</td>
+          <td class="px-4 py-3"><span class="px-2 py-0.5 rounded font-semibold text-[11px] ${actBadge[a.action] || ''}">${a.action}</span></td>
+          <td class="px-4 py-3 text-[#344054]">${esc(a.summary)} <code class="mono text-[11px] text-[#667085] ml-1">(${a.resource})</code></td>
+          <td class="px-4 py-3 mono text-[#667085]">${a.ip}</td>
+          <td class="px-5 py-3 text-right"><button data-audit-diff="${a.id}" class="text-[#1677ff] hover:underline font-medium">查看 Diff</button></td>
+        </tr>
+      `).join('');
+    }
+
+    function renderCompactRoles(roles) {
+      const visible = roles.slice(0, 2);
+      const extra = roles.length - visible.length;
+      return `<div class="flex items-center gap-1 flex-nowrap">
+        ${visible.map(r => `<span class="px-2 py-0.5 rounded-md bg-[#edf4ff] text-[#175cd3] text-[11px] font-medium whitespace-nowrap">${esc(r)}</span>`).join('')}
+        ${extra > 0 ? `<span class="px-1.5 py-0.5 rounded-md bg-[#f2f4f7] text-[#475467] text-[11px] font-semibold" title="${esc(roles.slice(2).join(', '))}">+${extra}</span>` : ''}
+      </div>`;
+    }
+
+    // ==================== SLIDE-OVER DRAWER ====================
+    function openDrawer(title, sub, contentHtml, footerHtml) {
+      document.getElementById('drawerTitle').textContent = title;
+      document.getElementById('drawerSub').textContent = sub;
+      document.getElementById('drawerContent').innerHTML = contentHtml;
+      document.getElementById('drawerFooter').innerHTML = footerHtml;
+      document.getElementById('drawerBackdrop').classList.remove('hidden');
+      document.getElementById('sideDrawer').classList.remove('translate-x-full');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeDrawer() {
+      document.getElementById('drawerBackdrop').classList.add('hidden');
+      document.getElementById('sideDrawer').classList.add('translate-x-full');
+    }
+
+    function openIntConfigDrawer(key) {
+      const ig = state.integrations.find(i => i.key === key);
+      if (!ig) return;
+      openDrawer(
+        `配置 ${ig.name}`,
+        '敏感 Token 将通过服务端主密钥加密存储',
+        `
+          <div><label class="block text-xs font-medium text-[#344054] mb-1">API Endpoint</label><input id="drIntEp" type="text" value="${esc(ig.endpoint)}" class="w-full h-9 px-3 rounded-lg border border-[#d0d5dd] mono text-xs" /></div>
+          <div>
+            <label class="block text-xs font-medium text-[#344054] mb-1">API Token / Key</label>
+            <div class="flex gap-2">
+              <input id="drIntSec" type="password" value="${esc(ig.secret)}" placeholder="留空表示保持原密钥不变" class="flex-1 h-9 px-3 rounded-lg border border-[#d0d5dd] mono text-xs" />
+              <button id="toggleSecVisBtn" type="button" class="px-3 rounded-lg border border-[#d0d5dd] text-xs text-[#475467] hover:bg-[#f2f4f7]">显示</button>
+            </div>
+          </div>
+          <div class="p-3 rounded-lg bg-[#f6f8fb] border border-[#edf0f3] text-xs text-[#667085]">保存后建议点击“测试连通性”验证外部接口配额与代理状态。</div>
+        `,
+        `
+          <button id="drTestIntBtn" class="px-3.5 py-2 rounded-lg border border-blue-200 bg-[#edf4ff] text-[#175cd3] text-xs font-medium">测试连通性</button>
+          <button id="drSaveIntBtn" class="px-4 py-2 rounded-lg bg-[#1677ff] text-white text-xs font-medium">保存配置</button>
+        `
+      );
+      document.getElementById('toggleSecVisBtn').addEventListener('click', (e) => {
+        const inp = document.getElementById('drIntSec');
+        inp.type = inp.type === 'password' ? 'text' : 'password';
+        e.target.textContent = inp.type === 'password' ? '显示' : '隐藏';
+      });
+      document.getElementById('drTestIntBtn').addEventListener('click', () => toast(`${ig.name} 连通性测试通过 (200 OK)`, 'success'));
+      document.getElementById('drSaveIntBtn').addEventListener('click', () => {
+        ig.endpoint = document.getElementById('drIntEp').value.trim();
+        ig.enabled = true;
+        ig.statusText = '已连通 · 刚刚验证';
+        renderCredentials();
+        closeDrawer();
+        toast(`已保存 ${ig.name} 配置`, 'success');
+      });
+    }
+
+    function openAuditDiffDrawer(id) {
+      const a = state.auditLogs.find(x => x.id === id);
+      if (!a) return;
+      openDrawer(
+        `审计变更详情 · #${a.id}`,
+        `${a.time} · @${a.user} · ${a.ip}`,
+        `
+          <div class="text-xs font-semibold text-[#101828]">${esc(a.summary)}</div>
+          <div>
+            <div class="text-xs font-medium text-[#667085] mb-1">变更前 (Before)</div>
+            <pre class="p-3 rounded-lg bg-red-50/70 border border-red-200 text-red-900 mono text-[11px] overflow-x-auto">${esc(JSON.stringify(a.before, null, 2))}</pre>
+          </div>
+          <div>
+            <div class="text-xs font-medium text-[#667085] mb-1">变更后 (After)</div>
+            <pre class="p-3 rounded-lg bg-emerald-50/70 border border-emerald-200 text-emerald-900 mono text-[11px] overflow-x-auto">${esc(JSON.stringify(a.after, null, 2))}</pre>
+          </div>
+        `,
+        `<button id="drCloseOkBtn" class="px-4 py-2 rounded-lg bg-[#1677ff] text-white text-xs font-medium">关闭</button>`
+      );
+      document.getElementById('drCloseOkBtn').addEventListener('click', closeDrawer);
+    }
+
+    // ==================== EVENTS ====================
+    function bindEvents() {
+      document.querySelectorAll('[data-top-nav]').forEach(b => b.addEventListener('click', () => switchTopNav(b.getAttribute('data-top-nav'))));
+
+      // Lookup mode toggle
+      document.querySelectorAll('[data-lookup-mode]').forEach(b => b.addEventListener('click', () => {
+        state.lookupMode = b.getAttribute('data-lookup-mode');
+        document.querySelectorAll('[data-lookup-mode]').forEach(x => x.classList.toggle('active', x.getAttribute('data-lookup-mode') === state.lookupMode));
+        document.getElementById('lookupFormPackage').classList.toggle('hidden', state.lookupMode !== 'package');
+        document.getElementById('lookupFormPurl').classList.toggle('hidden', state.lookupMode !== 'purl');
+      }));
+
+      document.getElementById('lkSubmitBtn').addEventListener('click', () => { runLookup(); toast('已完成多源实时漏洞查询', 'success'); });
+      document.getElementById('lkSubmitPurlBtn').addEventListener('click', () => { runLookup(); toast('已完成 PURL 实时查询', 'success'); });
+      document.querySelectorAll('.lk-prov').forEach(c => c.addEventListener('change', runLookup));
+      document.querySelectorAll('[data-lk-preset]').forEach(b => b.addEventListener('click', () => {
+        const [eco, pkg, ver] = b.getAttribute('data-lk-preset').split('|');
+        document.getElementById('lkEco').value = eco;
+        document.getElementById('lkPkg').value = pkg;
+        document.getElementById('lkVer').value = ver;
+        document.getElementById('lkPurlInput').value = `pkg:${eco}/${pkg}@${ver}`;
+        runLookup();
+      }));
+
+      // Credentials sub-tabs & filters
+      document.querySelectorAll('.cred-tab-btn').forEach(b => b.addEventListener('click', () => { state.credTab = b.getAttribute('data-cred-tab'); renderCredentials(); }));
+      document.getElementById('gitSearchInput').addEventListener('input', renderCredentials);
+      document.querySelectorAll('.git-plat-btn').forEach(b => b.addEventListener('click', () => {
+        state.gitPlatformFilter = b.getAttribute('data-git-plat');
+        document.querySelectorAll('.git-plat-btn').forEach(x => {
+          const act = x.getAttribute('data-git-plat') === state.gitPlatformFilter;
+          x.className = act ? 'git-plat-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#edf4ff] text-[#175cd3]' : 'git-plat-btn px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#667085] hover:bg-[#f2f4f7]';
+        });
+        renderCredentials();
+      }));
+      document.querySelectorAll('.int-cat-btn').forEach(b => b.addEventListener('click', () => {
+        state.intCatFilter = b.getAttribute('data-int-cat');
+        document.querySelectorAll('.int-cat-btn').forEach(x => {
+          const act = x.getAttribute('data-int-cat') === state.intCatFilter;
+          x.className = act ? 'int-cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#edf4ff] text-[#175cd3]' : 'int-cat-btn px-3 py-1.5 rounded-lg text-xs font-medium text-[#667085] hover:bg-white';
+        });
+        renderCredentials();
+      }));
+
+      document.getElementById('openNewGitDrawerBtn').addEventListener('click', () => {
+        openDrawer('新建 Git 仓库凭证', '支持 HTTP Token 与 SSH 私钥加密存储',
+          `
+            <div><label class="block text-xs font-medium text-[#344054] mb-1">凭证名称</label><input id="ngName" type="text" placeholder="如 支付核心库只读 Token" class="w-full h-9 px-3 rounded-lg border border-[#d0d5dd] text-xs" /></div>
+            <div class="grid grid-cols-2 gap-3">
+              <div><label class="block text-xs font-medium text-[#344054] mb-1">平台</label><select id="ngPlat" class="w-full h-9 px-3 rounded-lg border border-[#d0d5dd] bg-white text-xs"><option>GitLab</option><option>GitHub</option><option>Gitee</option></select></div>
+              <div><label class="block text-xs font-medium text-[#344054] mb-1">认证方式</label><select id="ngAuth" class="w-full h-9 px-3 rounded-lg border border-[#d0d5dd] bg-white text-xs"><option>HTTP_TOKEN</option><option>SSH_KEY</option><option>HTTP_BASIC</option></select></div>
+            </div>
+            <div><label class="block text-xs font-medium text-[#344054] mb-1">仓库/实例地址</label><input id="ngUrl" type="text" placeholder="https://gitlab.internal.corp/group" class="w-full h-9 px-3 rounded-lg border border-[#d0d5dd] mono text-xs" /></div>
+            <div><label class="block text-xs font-medium text-[#344054] mb-1">访问密钥</label><input id="ngSec" type="password" placeholder="输入 PAT 或 SSH Key" class="w-full h-9 px-3 rounded-lg border border-[#d0d5dd] mono text-xs" /></div>
+          `,
+          `<button id="ngCancel" class="px-3.5 py-2 rounded-lg border border-[#d0d5dd] bg-white text-xs">取消</button><button id="ngSave" class="px-4 py-2 rounded-lg bg-[#1677ff] text-white text-xs font-medium">加密保存</button>`
+        );
+        document.getElementById('ngCancel').addEventListener('click', closeDrawer);
+        document.getElementById('ngSave').addEventListener('click', () => {
+          const name = document.getElementById('ngName').value.trim();
+          if (!name) { toast('请填写凭证名称', 'error'); return; }
+          state.gitCredentials.unshift({
+            id: Date.now(), name, platform: document.getElementById('ngPlat').value,
+            auth: document.getElementById('ngAuth').value, url: document.getElementById('ngUrl').value.trim() || 'https://github.com/org/repo',
+            dept: '安全工程部', status: 'OK', latency: '95ms', updated: '2026-12-04'
+          });
+          renderCredentials(); closeDrawer(); toast('Git 凭证已加密保存', 'success');
+        });
+      });
+
+      // Org sub-tabs & filters
+      document.querySelectorAll('.org-tab-btn').forEach(b => b.addEventListener('click', () => { state.orgTab = b.getAttribute('data-org-tab'); renderOrg(); }));
+      document.getElementById('deptTreeSearch').addEventListener('input', renderOrg);
+      document.getElementById('userSearchInput').addEventListener('input', renderOrg);
+      document.getElementById('userDeptFilter').addEventListener('change', renderOrg);
+      document.getElementById('auditSearchInput').addEventListener('input', renderOrg);
+      document.getElementById('auditActionFilter').addEventListener('change', renderOrg);
+
+      document.getElementById('userSelectAll').addEventListener('change', (e) => {
+        if (e.target.checked) state.users.forEach(u => state.selectedUserIds.add(u.id));
+        else state.selectedUserIds.clear();
+        renderOrg();
+      });
+      document.getElementById('batchDisableBtn').addEventListener('click', () => {
+        state.users.forEach(u => { if (state.selectedUserIds.has(u.id)) u.status = 0; });
+        state.selectedUserIds.clear();
+        document.getElementById('userSelectAll').checked = false;
+        renderOrg();
+        toast('已批量停用选中用户', 'success');
+      });
+
+      document.getElementById('saveRoleBtn').addEventListener('click', () => {
+        const role = state.roles.find(r => r.code === state.selectedRoleCode);
+        if (!role) return;
+        role.perms = Array.from(document.querySelectorAll('[data-perm-chk]:checked')).map(c => c.getAttribute('data-perm-chk'));
+        toast(`已保存角色 [${role.name}] 权限矩阵`, 'success');
+      });
+
+      document.getElementById('addDeptQuickBtn').addEventListener('click', () => {
+        openDrawer('新建子部门', '自动计算物化路径 ancestors',
+          `<div><label class="block text-xs font-medium text-[#344054] mb-1">部门名称</label><input id="ndName" type="text" placeholder="如 云原生安全研发组" class="w-full h-9 px-3 rounded-lg border border-[#d0d5dd] text-xs" /></div>
+           <div><label class="block text-xs font-medium text-[#344054] mb-1">部门编码</label><input id="ndCode" type="text" placeholder="如 CLOUD-SEC" class="w-full h-9 px-3 rounded-lg border border-[#d0d5dd] mono text-xs" /></div>`,
+          `<button id="ndSave" class="px-4 py-2 rounded-lg bg-[#1677ff] text-white text-xs font-medium">确认创建</button>`
+        );
+        document.getElementById('ndSave').addEventListener('click', () => {
+          const name = document.getElementById('ndName').value.trim();
+          if (!name) return;
+          const p = state.departments.find(d => d.id === state.selectedDeptId) || state.departments[0];
+          state.departments.push({ id: Date.now(), parent_id: p.id, ancestors: `${p.ancestors},${p.id}`, name, code: document.getElementById('ndCode').value.trim() || 'NEW', leader: '待指派' });
+          renderOrg(); closeDrawer(); toast('已创建子部门', 'success');
+        });
+      });
+
+      document.getElementById('addUserQuickBtn').addEventListener('click', () => {
+        openDrawer('新建系统用户', '创建后自动按所属部门生效数据范围',
+          `<div><label class="block text-xs font-medium text-[#344054] mb-1">姓名</label><input id="nuName" type="text" placeholder="如 林子墨" class="w-full h-9 px-3 rounded-lg border border-[#d0d5dd] text-xs" /></div>
+           <div><label class="block text-xs font-medium text-[#344054] mb-1">用户名</label><input id="nuUser" type="text" placeholder="如 linzm" class="w-full h-9 px-3 rounded-lg border border-[#d0d5dd] mono text-xs" /></div>`,
+          `<button id="nuSave" class="px-4 py-2 rounded-lg bg-[#1677ff] text-white text-xs font-medium">创建用户</button>`
+        );
+        document.getElementById('nuSave').addEventListener('click', () => {
+          const name = document.getElementById('nuName').value.trim();
+          if (!name) return;
+          const u = document.getElementById('nuUser').value.trim() || 'user' + Date.now().toString().slice(-3);
+          state.users.unshift({ id: Date.now(), name, username: u, email: `${u}@corp.io`, dept_id: state.selectedDeptId, roles: ['研发工程师'], status: 1 });
+          renderOrg(); closeDrawer(); toast(`已创建用户 ${name}`, 'success');
+        });
+      });
+
+      // Delegated clicks in main
+      document.querySelector('main').addEventListener('click', (e) => {
+        const sevBtn = e.target.closest('[data-lk-sev]');
+        if (sevBtn) { state.lookupSevFilter = sevBtn.getAttribute('data-lk-sev'); renderLookupResults(currentLookupPurl()); return; }
+        const selBtn = e.target.closest('[data-lk-select]');
+        if (selBtn) { state.selectedLookupIdx = Number(selBtn.getAttribute('data-lk-select')); renderLookupResults(currentLookupPurl()); return; }
+        const copyBtn = e.target.closest('[data-copy-fix]');
+        if (copyBtn) {
+          const text = copyBtn.getAttribute('data-copy-fix');
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).catch(() => {});
+          }
+          toast('已复制修复命令到剪贴板', 'success'); return;
+        }
+        const gitTest = e.target.closest('[data-git-test]');
+        if (gitTest) {
+          const g = state.gitCredentials.find(x => x.id === Number(gitTest.getAttribute('data-git-test')));
+          if (g) { g.status = 'OK'; g.latency = '78ms'; renderCredentials(); toast(`Git 凭证 [${g.name}] 连接测试通过 (78ms)`, 'success'); }
+          return;
+        }
+        const gitDel = e.target.closest('[data-git-del]');
+        if (gitDel) {
+          state.gitCredentials = state.gitCredentials.filter(x => x.id !== Number(gitDel.getAttribute('data-git-del')));
+          renderCredentials(); toast('已删除 Git 凭证', 'success'); return;
+        }
+        const intCfg = e.target.closest('[data-int-config]');
+        if (intCfg) { openIntConfigDrawer(intCfg.getAttribute('data-int-config')); return; }
+        const pickDept = e.target.closest('[data-pick-dept]');
+        if (pickDept) { state.selectedDeptId = Number(pickDept.getAttribute('data-pick-dept')); renderOrg(); return; }
+        const userToggle = e.target.closest('[data-user-toggle]');
+        if (userToggle) {
+          const u = state.users.find(x => x.id === Number(userToggle.getAttribute('data-user-toggle')));
+          if (u) { u.status = u.status === 1 ? 0 : 1; renderOrg(); toast(`已更新用户 ${u.name} 状态`, 'success'); }
+          return;
+        }
+        const pickRole = e.target.closest('[data-pick-role]');
+        if (pickRole) { state.selectedRoleCode = pickRole.getAttribute('data-pick-role'); renderOrg(); return; }
+        const pickScope = e.target.closest('[data-pick-scope]');
+        if (pickScope) {
+          const r = state.roles.find(x => x.code === state.selectedRoleCode);
+          if (r) { r.scope = pickScope.getAttribute('data-pick-scope'); renderOrg(); }
+          return;
+        }
+        const auditBtn = e.target.closest('[data-audit-diff]');
+        if (auditBtn) { openAuditDiffDrawer(Number(auditBtn.getAttribute('data-audit-diff'))); return; }
+      });
+
+      document.querySelector('main').addEventListener('change', (e) => {
+        const tInt = e.target.getAttribute('data-int-toggle');
+        if (tInt) {
+          const ig = state.integrations.find(i => i.key === tInt);
+          if (ig) { ig.enabled = e.target.checked; renderCredentials(); toast(`${ig.name} 已${ig.enabled ? '启用' : '停用'}`, 'info'); }
+        }
+        const uChk = e.target.getAttribute('data-user-chk');
+        if (uChk) {
+          const id = Number(uChk);
+          if (e.target.checked) state.selectedUserIds.add(id); else state.selectedUserIds.delete(id);
+          renderOrg();
+        }
+      });
+
+      document.getElementById('closeDrawerBtn').addEventListener('click', closeDrawer);
+      document.getElementById('drawerBackdrop').addEventListener('click', closeDrawer);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      bindEvents();
+      switchTopNav('lookup');
+    });
+  </script>
+</body>
+</html>

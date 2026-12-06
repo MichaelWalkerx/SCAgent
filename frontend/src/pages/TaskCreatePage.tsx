@@ -17,6 +17,9 @@ const ecosystems = [
   { value: 'php', label: 'PHP' },
   { value: 'go', label: 'Go' },
   { value: 'npm', label: 'Node.js (npm / yarn / pnpm)' },
+  { value: 'rust', label: 'Rust (Cargo)' },
+  { value: 'nuget', label: '.NET (NuGet)' },
+  { value: 'cpp', label: 'C / C++ (Conan / vcpkg / CMake)' },
 ]
 const providerLabels: Record<string, string> = { osv: 'OSV.dev', ghsa: 'GitHub Advisory (GHSA)', snyk: 'Snyk' }
 
@@ -103,7 +106,7 @@ export default function TaskCreatePage() {
                 <Input placeholder="不填写时使用源码包文件名" />
               </Form.Item>
               <Upload.Dragger
-                accept=".zip,.tar.gz,.tgz"
+                accept=".zip,.tar.gz,.tgz,.jar,.war,.ear"
                 maxCount={1}
                 fileList={fileList}
                 beforeUpload={(file) => {
@@ -124,7 +127,7 @@ export default function TaskCreatePage() {
               >
                 <p className="ant-upload-drag-icon"><InboxOutlined /></p>
                 <p className="ant-upload-text">点击或拖拽源码包到此区域</p>
-                <p className="ant-upload-hint">支持 .zip、.tar.gz、.tgz，最大 200 MB；服务端会检查路径穿越、符号链接与解压上限。</p>
+                <p className="ant-upload-hint">支持 .zip、.tar.gz、.tgz、.jar、.war、.ear，最大 200 MB；服务端会检查路径穿越、符号链接、嵌套深度与解压上限。</p>
               </Upload.Dragger>
               {create.isPending && progress > 0 && <Progress className="mt-4" percent={progress} status={progress === 100 ? 'active' : 'normal'} />}
             </>,

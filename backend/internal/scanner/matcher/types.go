@@ -19,6 +19,7 @@ type MatchedVuln struct {
 	Title         string      `json:"title"`
 	Description   string      `json:"description"`
 	Severity      string      `json:"severity"`
+	IsMalware     bool        `json:"is_malware"`
 	CVSSScore     *float64    `json:"cvss_score"`
 	CVSSVector    string      `json:"cvss_vector"`
 	CWEIDs        []string    `json:"cwe_ids"`

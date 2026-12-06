@@ -27,10 +27,15 @@ type job struct {
 	ctx    context.Context
 }
 
+type CompletionNotifier interface {
+	ScanCompleted(context.Context, int64)
+}
+
 type Pool struct {
 	db       *gorm.DB
 	events   *EventBus
 	executor Executor
+	notifier CompletionNotifier
 	workRoot string
 	jobs     chan job
 	cancels  sync.Map
@@ -44,6 +49,8 @@ func NewPool(db *gorm.DB, events *EventBus, executor Executor, concurrency int, 
 	}
 	return &Pool{db: db, events: events, executor: executor, workRoot: workRoot, jobs: make(chan job, 1024), timeout: 15 * time.Minute}
 }
+
+func (p *Pool) SetNotifier(notifier CompletionNotifier) { p.notifier = notifier }
 
 func (p *Pool) Start(ctx context.Context, concurrency int) {
 	if concurrency < 1 {
@@ -186,6 +193,9 @@ func (p *Pool) run(parent context.Context, queued job) {
 	now = time.Now().UTC()
 	p.db.Model(&completed).Updates(map[string]interface{}{"status": "COMPLETED", "progress": 100, "finished_at": now, "error_message": ""})
 	p.publish(queued.taskID, Event{Status: "COMPLETED", Progress: 100, Stage: "COMPLETE", Level: "INFO", Message: "扫描完成", Data: map[string]interface{}{"vuln_total": completed.VulnTotal, "vuln_critical": completed.VulnCritical, "vuln_high": completed.VulnHigh, "vuln_medium": completed.VulnMedium, "vuln_low": completed.VulnLow, "component_count": completed.ComponentCount}})
+	if p.notifier != nil {
+		go p.notifier.ScanCompleted(context.Background(), queued.taskID)
+	}
 }
 
 func (p *Pool) fail(taskID int64, stage, message string, err error) {

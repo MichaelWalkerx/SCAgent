@@ -33,9 +33,43 @@ func ExtractArchive(ctx context.Context, archivePath, destination string) error 
 		return extractZIP(ctx, archivePath, destination)
 	case strings.HasSuffix(strings.ToLower(archivePath), ".tar.gz"), strings.HasSuffix(strings.ToLower(archivePath), ".tgz"):
 		return extractTarGz(ctx, archivePath, destination)
+	case strings.HasSuffix(strings.ToLower(archivePath), ".jar"), strings.HasSuffix(strings.ToLower(archivePath), ".war"), strings.HasSuffix(strings.ToLower(archivePath), ".ear"):
+		return copyJavaArchive(ctx, archivePath, destination)
 	default:
-		return errors.New("unsupported archive type; use .zip, .tar.gz or .tgz")
+		return errors.New("unsupported archive type; use .zip, .tar.gz, .tgz, .jar, .war or .ear")
 	}
+}
+
+func copyJavaArchive(ctx context.Context, archivePath, destination string) error {
+	input, err := os.Open(archivePath)
+	if err != nil {
+		return err
+	}
+	defer input.Close()
+	info, err := input.Stat()
+	if err != nil {
+		return err
+	}
+	if info.Size() > MaxFileSize {
+		return errors.New("Java archive exceeds 100 MB")
+	}
+	target := filepath.Join(destination, filepath.Base(archivePath))
+	output, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o640)
+	if err != nil {
+		return err
+	}
+	written, copyErr := copyWithContext(ctx, output, io.LimitReader(input, MaxFileSize+1))
+	closeErr := output.Close()
+	if copyErr != nil {
+		return copyErr
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	if written > MaxFileSize {
+		return errors.New("Java archive exceeds 100 MB")
+	}
+	return nil
 }
 
 func extractZIP(ctx context.Context, archivePath, destination string) error {

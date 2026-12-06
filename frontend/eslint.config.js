@@ -7,7 +7,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
   // Unused scaffold components are not part of the SCAgent application.
-  globalIgnores(['dist', 'src/components/ui']),
+  globalIgnores(['dist', 'src/components/ui', 'src/sections', 'src/types']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

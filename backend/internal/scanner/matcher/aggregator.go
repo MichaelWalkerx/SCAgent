@@ -161,17 +161,18 @@ func (a *Aggregator) queryProviders(ctx context.Context, providers []VulnProvide
 			seen := map[string]bool{}
 			unresolved := 0
 			for _, component := range selected {
-				if component.PURL == "" {
+				key := componentMatchKey(component)
+				if key == "" || component.PURL == "" && provider.Name() != "osv" {
 					unresolved++
 					continue
 				}
-				cacheKey := provider.Name() + "\x00" + component.PURL
+				cacheKey := provider.Name() + "\x00" + key
 				if cached, found := a.cache.Load(cacheKey); found && time.Now().Before(cached.(cacheEntry).expiresAt) {
-					matches[component.PURL] = append(matches[component.PURL], cached.(cacheEntry).matches...)
+					matches[key] = append(matches[key], cached.(cacheEntry).matches...)
 					continue
 				}
-				if !seen[component.PURL] {
-					seen[component.PURL] = true
+				if !seen[key] {
+					seen[key] = true
 					missing = append(missing, component)
 				}
 			}
@@ -182,13 +183,14 @@ func (a *Aggregator) queryProviders(ctx context.Context, providers []VulnProvide
 				value, err, _ := a.group.Do(provider.Name()+"\x00"+componentBatchDigest(missing), func() (interface{}, error) {
 					found, queryErr := provider.MatchBatch(ctx, missing)
 					for _, component := range missing {
-						a.cache.Store(provider.Name()+"\x00"+component.PURL, cacheEntry{matches: found[component.PURL], expiresAt: time.Now().Add(6 * time.Hour)})
+						key := componentMatchKey(component)
+						a.cache.Store(provider.Name()+"\x00"+key, cacheEntry{matches: found[key], expiresAt: time.Now().Add(6 * time.Hour)})
 					}
 					return found, queryErr
 				})
 				if value != nil {
-					for purl, vulnerabilities := range value.(map[string][]MatchedVuln) {
-						matches[purl] = append(matches[purl], vulnerabilities...)
+					for key, vulnerabilities := range value.(map[string][]MatchedVuln) {
+						matches[key] = append(matches[key], vulnerabilities...)
 					}
 				}
 				if err != nil {

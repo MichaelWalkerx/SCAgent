@@ -47,12 +47,26 @@ export function errorMessage(error: unknown, fallback = '操作失败，请稍�
   return error instanceof Error ? error.message : fallback
 }
 
-export async function downloadSBOM(id: number, taskNo: string) {
-  const response = await client.get<Blob>(`/tasks/${id}/sbom`, { responseType: 'blob' })
-  const url = URL.createObjectURL(response.data)
+function saveBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
-  anchor.download = `${taskNo}-cyclonedx-1.7.json`
+  anchor.download = filename
   anchor.click()
-  URL.revokeObjectURL(url)
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export async function downloadSBOM(id: number, taskNo: string) {
+  const response = await client.get<Blob>(`/tasks/${id}/sbom`, { responseType: 'blob' })
+  saveBlob(response.data, `${taskNo}-cyclonedx-1.7.json`)
+}
+
+export async function downloadTaskReport(id: number, taskNo: string, format: 'excel' | 'pdf') {
+  const response = await client.get<Blob>(`/tasks/${id}/reports/${format}`, { responseType: 'blob', timeout: 0 })
+  saveBlob(response.data, `${taskNo}-commercial-report.${format === 'excel' ? 'xlsx' : 'pdf'}`)
+}
+
+export async function downloadAssetSearch(params: Record<string, unknown>) {
+  const response = await client.get<Blob>('/assets/components/export', { params, responseType: 'blob', timeout: 0 })
+  saveBlob(response.data, `scagent-component-search-${new Date().toISOString().slice(0, 10)}.xlsx`)
 }

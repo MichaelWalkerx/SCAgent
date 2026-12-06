@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { App as AntdApp, Avatar, Button, Drawer, Dropdown, Form, Input, Menu, Modal, Tag, message } from 'antd'
-import { AuditOutlined, BranchesOutlined, DashboardOutlined, DownOutlined, GlobalOutlined, KeyOutlined, MenuOutlined, SafetyCertificateOutlined, ScanOutlined, SettingOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
+import { AuditOutlined, BellOutlined, BranchesOutlined, DashboardOutlined, DownOutlined, FileProtectOutlined, GlobalOutlined, KeyOutlined, MenuOutlined, SafetyCertificateOutlined, ScanOutlined, SearchOutlined, SettingOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { api, client, errorMessage } from '@/lib/api'
@@ -11,11 +11,14 @@ const menuGroups = [
   { label: '核心工作台', items: [
     { key: '/dashboard', label: '安全态势总览', shortLabel: '安全态势', icon: <DashboardOutlined />, permission: 'task:read' },
     { key: '/tasks', label: '扫描任务中心', shortLabel: '扫描任务', icon: <ScanOutlined />, permission: 'task:read' },
+    { key: '/assets/search', label: '全局组件 0-day 反查', shortLabel: '0-day 反查', icon: <SearchOutlined />, permission: 'vuln:read' },
     { key: '/vulns/lookup', label: '在线漏洞情报查询', shortLabel: '漏洞情报', icon: <GlobalOutlined />, permission: 'vuln:read' },
   ] },
   { label: '凭证与情报源', icon: <KeyOutlined />, items: [
     { key: '/git-configs', label: 'Git 凭证管理', shortLabel: 'Git 凭证管理', icon: <BranchesOutlined />, permission: 'git_config:read' },
     { key: '/settings/integrations', label: '漏洞情报与 AI 集成', shortLabel: '集成配置', icon: <SettingOutlined />, permission: 'integration:manage' },
+    { key: '/settings/policies', label: '许可证策略与 AI 成本', shortLabel: '策略与成本', icon: <FileProtectOutlined />, permission: 'task:read' },
+    { key: '/settings/webhooks', label: 'Webhook 与个人 Token', shortLabel: 'Webhook 与 Token', icon: <BellOutlined />, permission: 'integration:manage' },
   ] },
   { label: '组织与权限', icon: <TeamOutlined />, items: [
     { key: '/iam/departments', label: '部门组织管理', shortLabel: '部门组织', icon: <TeamOutlined />, permission: 'dept:manage' },

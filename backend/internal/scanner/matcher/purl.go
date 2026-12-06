@@ -49,7 +49,7 @@ func ParsePURL(purl string) (PackageRef, error) {
 		}
 		name = parts[1] + ":" + parts[2]
 	}
-	ecosystem := map[string]string{"maven": "maven", "pypi": "pypi", "composer": "composer", "golang": "golang", "npm": "npm", "go": "golang"}[typ]
+	ecosystem := map[string]string{"maven": "maven", "pypi": "pypi", "composer": "composer", "golang": "golang", "npm": "npm", "go": "golang", "cargo": "cargo", "nuget": "nuget", "conan": "conan", "generic": "generic"}[typ]
 	if ecosystem == "" || name == "" {
 		return PackageRef{}, errors.New("unsupported package ecosystem")
 	}

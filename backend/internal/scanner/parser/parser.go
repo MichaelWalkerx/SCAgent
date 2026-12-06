@@ -8,24 +8,15 @@ import (
 	"sort"
 	"strings"
 
+	"scagent/backend/internal/scanner/license"
+	"scagent/backend/internal/scanner/parser/component"
+	"scagent/backend/internal/scanner/parser/cpp"
 	"scagent/backend/internal/scanner/parser/maven"
+	"scagent/backend/internal/scanner/parser/nuget"
+	"scagent/backend/internal/scanner/parser/rust"
 )
 
-type Component struct {
-	Ecosystem        string  `json:"ecosystem"`
-	Name             string  `json:"name"`
-	Version          string  `json:"version"`
-	PURL             string  `json:"purl"`
-	License          string  `json:"license"`
-	IsDirect         bool    `json:"is_direct"`
-	ManifestPath     string  `json:"manifest_path"`
-	ParentPURL       string  `json:"parent_purl"`
-	DependencyDepth  int16   `json:"dependency_depth"`
-	Scope            string  `json:"scope"`
-	ResolutionSource string  `json:"resolution_source"`
-	Confidence       float64 `json:"confidence"`
-	UnresolvedReason string  `json:"unresolved_reason"`
-}
+type Component = component.Component
 
 type PackageParser interface {
 	Ecosystem() string
@@ -35,6 +26,9 @@ type PackageParser interface {
 
 type DirectoryOptions struct {
 	Maven maven.ScanOptions
+	Rust  rust.ScanOptions
+	NuGet nuget.ScanOptions
+	CPP   cpp.ScanOptions
 }
 
 var skippedDirectories = map[string]bool{
@@ -43,7 +37,7 @@ var skippedDirectories = map[string]bool{
 }
 
 func ParseDirectory(ctx context.Context, rootDir string, ecosystems []string) ([]Component, error) {
-	return ParseDirectoryWithOptions(ctx, rootDir, ecosystems, DirectoryOptions{Maven: maven.DefaultScanOptions()})
+	return ParseDirectoryWithOptions(ctx, rootDir, ecosystems, DirectoryOptions{Maven: maven.DefaultScanOptions(), Rust: rust.DefaultScanOptions(), NuGet: nuget.DefaultScanOptions(), CPP: cpp.DefaultScanOptions()})
 }
 
 func ParseDirectoryWithOptions(ctx context.Context, rootDir string, ecosystems []string, options DirectoryOptions) ([]Component, error) {
@@ -79,7 +73,28 @@ func ParseDirectoryOutcome(ctx context.Context, rootDir string, ecosystems []str
 			})
 		}
 	}
-	parsers := []PackageParser{NewJavaParser(), NewPythonParser(), NewComposerParser(), NewGoParser(), NewNPMParser()}
+	if len(selected) == 0 || selected["rust"] || selected["cargo"] {
+		scanned, err := rust.NewScanner(options.Rust).Scan(ctx, rootDir)
+		if err != nil {
+			return nil, nil, err
+		}
+		components = append(components, scanned...)
+	}
+	if len(selected) == 0 || selected["nuget"] || selected["dotnet"] || selected["csharp"] {
+		scanned, err := nuget.NewScanner(options.NuGet).Scan(ctx, rootDir)
+		if err != nil {
+			return nil, nil, err
+		}
+		components = append(components, scanned...)
+	}
+	if len(selected) == 0 || selected["cpp"] || selected["conan"] || selected["vcpkg"] || selected["cmake"] {
+		scanned, err := cpp.NewScanner(options.CPP).Scan(ctx, rootDir)
+		if err != nil {
+			return nil, nil, err
+		}
+		components = append(components, scanned...)
+	}
+	parsers := []PackageParser{NewJavaParser(), NewPythonParser(), NewComposerParser(), NewGoParser(), NewNPMParser(), NewJavaArchiveParser(JavaArchiveOptions{EnableDepsDev: options.Maven.EnableDepsDev, DepsDevBaseURL: options.Maven.DepsDevBaseURL, HTTPClient: options.Maven.HTTPClient})}
 	files := make([]string, 0)
 	if err := filepath.WalkDir(rootDir, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -133,6 +148,9 @@ func ParseDirectoryOutcome(ctx context.Context, rootDir string, ecosystems []str
 		component := &components[index]
 		if component.License == "" {
 			component.License = "UNKNOWN"
+		}
+		if component.LicenseRisk == "" {
+			component.LicenseRisk = license.Classify(component.License)
 		}
 		if component.DependencyDepth < 1 {
 			component.DependencyDepth = 1
@@ -194,7 +212,7 @@ func PURL(ecosystem, name, version string) string {
 	if name == "" || version == "" {
 		return ""
 	}
-	typ := map[string]string{"java": "maven", "python": "pypi", "php": "composer", "go": "golang"}[ecosystem]
+	typ := map[string]string{"java": "maven", "python": "pypi", "php": "composer", "go": "golang", "rust": "cargo", "cpp": "generic"}[ecosystem]
 	if typ == "" {
 		typ = ecosystem
 	}

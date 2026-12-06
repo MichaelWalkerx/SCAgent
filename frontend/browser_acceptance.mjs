@@ -88,8 +88,8 @@ async function main() {
 
   const routes = [
     ['/tasks', '扫描任务中心'], ['/tasks/create', '新建扫描任务'], ['/vulns/lookup', '在线漏洞情报查询'],
-    ['/git-configs', 'Git 凭证管理'], ['/settings/integrations', '漏洞情报与 AI 集成'],
-    ['/iam/departments', '部门组织管理'], ['/iam/users', '用户与角色分配'], ['/iam/roles', '角色与 RBAC'], ['/audit-logs', '系统审计日志'],
+    ['/git-configs', '凭证与外部情报源'], ['/settings/integrations', '凭证与外部情报源'],
+    ['/iam/departments', '组织架构与权限中心'], ['/iam/users', '组织架构与权限中心'], ['/iam/roles', '组织架构与权限中心'], ['/audit-logs', '组织架构与权限中心'],
   ]
   for (const [route, title] of routes) {
     await page.goto(base + route)
@@ -142,7 +142,7 @@ async function main() {
   await pass('Git 表单校验与凭证弹窗 Esc 关闭')
 
   await page.goto(base + '/iam/departments')
-  await page.getByRole('button', { name: '新建子部门' }).click()
+  await page.getByRole('button', { name: /新建/ }).click()
   const departmentDialog = page.getByRole('dialog', { name: '新建子部门' })
   await expect(departmentDialog).toBeVisible()
   await expect.poll(() => departmentDialog.evaluate((element) => element.contains(document.activeElement))).toBe(true)
@@ -167,17 +167,21 @@ async function main() {
   await expect(page.getByLabel('包名')).toHaveValue('lodash')
   await expect(page.getByLabel('精确版本')).toHaveValue('4.17.20')
   await page.getByRole('button', { name: '实时查询' }).click()
-  await expect(page.getByText('跨源归并结果', { exact: true })).toBeVisible({ timeout: 90000 })
-  await expect(page.locator('.ant-table-tbody tr.ant-table-row').first()).toContainText(/GHSA-|CVE-/)
+  await expect(page.locator('.lookup-list-item').first()).toBeVisible({ timeout: 90000 })
+  await expect(page.locator('.lookup-list-item').first()).toContainText(/GHSA-|CVE-/)
+  await expect(page.locator('.lookup-detail')).toBeVisible()
+  await expect(page.locator('.lookup-detail')).toContainText(/GHSA-|CVE-/)
   await page.getByRole('tab', { name: '按标准 PURL 查询' }).click()
-  const purlInput = page.getByPlaceholder(/pkg:npm/)
+  const purlInput = page.locator('#purl')
   await purlInput.fill('pkg:npm/lodash')
   await page.getByRole('button', { name: '实时查询' }).click()
   await expect(page.getByText(/准确版本|PURL 不合法/).first()).toBeVisible()
   await purlInput.fill('pkg:npm/lodash@4.17.20')
   await page.getByRole('button', { name: '实时查询' }).click()
-  await expect(page.getByText('跨源归并结果', { exact: true })).toBeVisible({ timeout: 90000 })
-  await expect(page.locator('.ant-table-tbody tr.ant-table-row').first()).toContainText(/GHSA-|CVE-/)
+  await expect(page.locator('.lookup-list-item').first()).toBeVisible({ timeout: 90000 })
+  await expect(page.locator('.lookup-list-item').first()).toContainText(/GHSA-|CVE-/)
+  await expect(page.locator('.lookup-detail')).toBeVisible()
+  await expect(page.locator('.lookup-detail')).toContainText(/GHSA-|CVE-/)
   await screenshot(page, '04-online-osv-result')
   await pass('组件信息与 PURL 两种查询、错误校验及真实 OSV 页面结果')
 
@@ -229,7 +233,7 @@ async function main() {
   await page.getByRole('button', { name: '详情 & AI' }).first().click()
   const drawer = page.getByRole('dialog', { name: '漏洞详情与 AI 研判' })
   await expect(drawer).toBeVisible()
-  await expect(drawer.getByText('人工处置', { exact: true })).toBeVisible()
+  await expect(drawer.getByText('人工处置与整改 SLA', { exact: true })).toBeVisible()
   await drawer.getByRole('button', { name: /重新研判|启动 AI Agent 深度研判/ }).click()
   await expect(drawer).toContainText('调用 search_code_usage', { timeout: 30000 })
   await expect(drawer).toContainText('本地测试模型通过', { timeout: 30000 })
@@ -237,18 +241,18 @@ async function main() {
   await expect(drawer.locator('.stream-box')).toHaveCount(0)
   await expect(drawer.locator('.evidence-card')).toContainText('JndiLookup')
   await screenshot(page, '10-vulnerability-ai-evidence')
-  const statusSelect = drawer.locator('.ant-select-selector')
+  const statusSelect = drawer.locator('#status').locator('xpath=ancestor::div[contains(@class,"ant-select-selector")]')
   await statusSelect.click()
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: /^已确认$/ }).click()
   await drawer.getByLabel('处置说明').fill('浏览器人工处置验收')
   await drawer.getByRole('button', { name: '保存处置结果' }).click()
-  await expect(page.getByText('漏洞处置状态已保存')).toBeVisible()
+  await expect(page.getByText('漏洞处置、整改人与 SLA 已保存')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(drawer).toBeHidden()
   await pass('漏洞抽屉、AI 流式工具过程、人工处置与 Esc')
 
   const downloadPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: '导出 CycloneDX SBOM' }).click()
+  await page.getByRole('button', { name: /CycloneDX SBOM/ }).click()
   const download = await downloadPromise
   const sbomPath = path.join(runtime, 'browser-sbom.json')
   await download.saveAs(sbomPath)

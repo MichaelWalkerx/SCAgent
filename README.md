@@ -4,7 +4,7 @@ AI 驱动的软件成分分析（SCA）与开源漏洞治理平台。支持源�
 
 ## 核心能力
 
-- **多语言依赖扫描**：Java／Maven、Python、PHP Composer、Go、Node.js。
+- **多语言依赖扫描**：Java／Maven、Python、PHP Composer、Go、Node.js、Rust／Cargo、.NET／NuGet、C／C++（Conan／vcpkg／CMake）。
 - **Maven 三级解析**：`mvn dependency:tree`、静态 POM＋deps.dev、离线静态兜底；缺失版本可由 AI 辅助补全并标注置信度。
 - **漏洞情报**：OSV、GitHub Advisory、Snyk，支持缓存、并发查询、跨源归并和在线 PURL 查询。
 - **AI Agent**：通过只读工具检查依赖路径、清单、代码和配置，输出风险结论、证据及修复建议。

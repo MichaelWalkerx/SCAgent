@@ -10,10 +10,10 @@ import (
 )
 
 func componentBatchDigest(components []model.TaskComponent) string {
-	purls := make([]string, 0, len(components))
+	keys := make([]string, 0, len(components))
 	for _, component := range components {
-		purls = append(purls, component.PURL)
+		keys = append(keys, componentMatchKey(component))
 	}
-	sort.Strings(purls)
-	return fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(purls, "\x00"))))
+	sort.Strings(keys)
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(keys, "\x00"))))
 }

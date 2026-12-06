@@ -5,9 +5,9 @@ export const statusColors: Record<string, string> = { PENDING: 'default', QUEUED
 export const triageNames: Record<string, string> = { OPEN: '待处理', CONFIRMED: '已确认', FALSE_POSITIVE: '误报', ACCEPTED_RISK: '接受风险', FIXED: '已修复' }
 export const verdictNames: Record<string, string> = { REACHABLE: '可达', LIKELY_REACHABLE: '可能可达', UNLIKELY: '低概率可达', NEEDS_MANUAL: '需人工复核' }
 export const verdictColors: Record<string, string> = { REACHABLE: 'red', LIKELY_REACHABLE: 'orange', UNLIKELY: 'green', NEEDS_MANUAL: 'default' }
-export const ecosystemNames: Record<string, string> = { java: 'Java', maven: 'Java / Maven', gradle: 'Java / Gradle', python: 'Python', pypi: 'Python', php: 'PHP', composer: 'PHP', go: 'Go', golang: 'Go', npm: 'Node.js', node: 'Node.js' }
-export const resolutionSourceNames: Record<string, string> = { MVN_TREE: 'Maven 依赖树', STATIC_POM: '静态清单', DEPS_DEV: 'deps.dev 展开', AI_INFERRED: 'AI 推断' }
-export const resolutionSourceColors: Record<string, string> = { MVN_TREE: 'green', STATIC_POM: 'default', DEPS_DEV: 'blue', AI_INFERRED: 'orange' }
+export const ecosystemNames: Record<string, string> = { java: 'Java', maven: 'Java / Maven', gradle: 'Java / Gradle', python: 'Python', pypi: 'Python', php: 'PHP', composer: 'PHP', go: 'Go', golang: 'Go', npm: 'Node.js', node: 'Node.js', rust: 'Rust', cargo: 'Rust / Cargo', nuget: '.NET / NuGet', dotnet: '.NET / NuGet', csharp: '.NET / NuGet', cpp: 'C / C++', conan: 'C/C++ / Conan', generic: 'C/C++ / vcpkg / CMake', vcpkg: 'C/C++ / vcpkg', cmake: 'C/C++ / CMake' }
+export const resolutionSourceNames: Record<string, string> = { MVN_TREE: 'Maven 依赖树', LOCKFILE: '锁文件', STATIC_POM: '静态清单', STATIC_MANIFEST: '静态清单', CMAKE_STATIC: 'CMake 静态解析', DEPS_DEV: 'deps.dev 展开', AI_INFERRED: 'AI 推断' }
+export const resolutionSourceColors: Record<string, string> = { MVN_TREE: 'green', LOCKFILE: 'green', STATIC_POM: 'default', STATIC_MANIFEST: 'default', CMAKE_STATIC: 'default', DEPS_DEV: 'blue', AI_INFERRED: 'orange' }
 export const runningStatuses = ['PENDING', 'QUEUED', 'CLONING', 'EXTRACTING', 'PARSING', 'MATCHING', 'AI_ANALYZING']
 export const dataScopeNames: Record<string, string> = { ALL: '全部数据', DEPT_AND_CHILD: '本部门及子部门', DEPT_ONLY: '仅本部门', SELF_ONLY: '仅本人数据' }
 export const formatTime = (value?: string) => value ? new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date(value)) : '—'

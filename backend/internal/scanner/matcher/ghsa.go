@@ -26,21 +26,57 @@ func (p *GHSAProvider) Name() string { return "ghsa" }
 
 func (p *GHSAProvider) MatchBatch(ctx context.Context, components []model.TaskComponent) (map[string][]MatchedVuln, error) {
 	result := map[string][]MatchedVuln{}
+	type advisoryResult struct {
+		kind       string
+		advisories []ghsaAdvisory
+		err        error
+	}
 	for _, component := range components {
-		ecosystem := map[string]string{"maven": "maven", "pypi": "pip", "composer": "composer", "golang": "go", "npm": "npm"}[component.Ecosystem]
+		ecosystem := map[string]string{"maven": "maven", "pypi": "pip", "composer": "composer", "golang": "go", "npm": "npm", "cargo": "rust", "nuget": "nuget"}[component.Ecosystem]
 		if ecosystem == "" {
 			continue
 		}
-		query := url.Values{"ecosystem": {ecosystem}, "affects": {component.Name + "@" + component.Version}, "type": {"reviewed"}, "per_page": {"100"}}
-		var advisories []ghsaAdvisory
-		if err := p.client.doJSON(ctx, "GET", "/advisories", query, nil, &advisories); err != nil {
-			return result, err
+		responses := make(chan advisoryResult, 2)
+		for _, advisoryType := range []string{"reviewed", "malware"} {
+			advisoryType := advisoryType
+			go func() {
+				query := url.Values{"ecosystem": {ecosystem}, "affects": {component.Name + "@" + component.Version}, "type": {advisoryType}, "per_page": {"100"}}
+				var advisories []ghsaAdvisory
+				err := p.client.doJSON(ctx, "GET", "/advisories", query, nil, &advisories)
+				responses <- advisoryResult{kind: advisoryType, advisories: advisories, err: err}
+			}()
 		}
-		for _, advisory := range advisories {
-			result[component.PURL] = append(result[component.PURL], convertGHSA(advisory))
+		for range 2 {
+			response := <-responses
+			if response.err != nil {
+				return result, response.err
+			}
+			for _, advisory := range response.advisories {
+				matched := convertGHSA(advisory)
+				if response.kind == "malware" {
+					matched.IsMalware = true
+					matched.Severity = "CRITICAL"
+					matched.Title = "供应链投毒：" + matched.Title
+				}
+				result[component.PURL] = appendGHSAAdvisory(result[component.PURL], matched)
+			}
 		}
 	}
 	return result, nil
+}
+
+func appendGHSAAdvisory(items []MatchedVuln, matched MatchedVuln) []MatchedVuln {
+	canonical := CanonicalID(matched)
+	for index, existing := range items {
+		if CanonicalID(existing) != canonical {
+			continue
+		}
+		if existing.IsMalware && !matched.IsMalware {
+			items[index] = matched
+		}
+		return items
+	}
+	return append(items, matched)
 }
 
 type ghsaReference string
@@ -139,5 +175,5 @@ func (p *GHSAProvider) QueryOne(ctx context.Context, ecosystem, name, version st
 }
 
 func (p *GHSAProvider) Supports(ecosystem string) bool {
-	return strings.Contains(",maven,pypi,composer,golang,npm,", ","+ecosystem+",")
+	return strings.Contains(",maven,pypi,composer,golang,npm,cargo,nuget,", ","+ecosystem+",")
 }

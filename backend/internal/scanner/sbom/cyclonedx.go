@@ -91,12 +91,15 @@ func Generate(taskNumber string, components []parser.Component) Document {
 		if component.License != "" && component.License != "UNKNOWN" {
 			license = LicenseID{ID: component.License}
 		}
-		properties := make([]Property, 0, 2)
+		properties := make([]Property, 0, 3)
 		if component.ResolutionSource != "" {
 			properties = append(properties, Property{Name: "scagent:resolution_source", Value: component.ResolutionSource})
 		}
 		if component.Scope != "" {
 			properties = append(properties, Property{Name: "scagent:scope", Value: component.Scope})
+		}
+		if component.GitCommit != "" {
+			properties = append(properties, Property{Name: "scagent:git_commit", Value: component.GitCommit})
 		}
 		document.Components = append(document.Components, Component{Type: "library", BOMRef: ref, Name: component.Name, Version: component.Version, PURL: component.PURL, Licenses: []License{{License: license}}, Properties: properties})
 		occurrences = append(occurrences, occurrence{component: component, ref: ref})

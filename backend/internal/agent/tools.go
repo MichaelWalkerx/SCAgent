@@ -33,7 +33,8 @@ func (t *ReadOnlyTools) Specifications() []ToolSpec {
 	}{
 		{"get_vuln_detail", "获取当前任务漏洞的描述、别名、CWE、影响范围与修复版本。", `{"task_vuln_id":{"type":"integer","minimum":1}}`, `["task_vuln_id"]`},
 		{"get_dependency_path", "获取组件从根清单到当前组件的依赖路径。", `{"component_id":{"type":"integer","minimum":1}}`, `["component_id"]`},
-		{"search_code_usage", "在当前任务源码中执行受限 RE2 正则搜索，最多返回 10 个代码证据片段。", `{"keyword":{"type":"string","maxLength":128},"file_ext":{"type":"string","enum":[".java",".py",".php",".go",".js",".jsx",".ts",".tsx",".json",".xml",".gradle",".toml",".mod"]}}`, `["keyword"]`},
+		{"search_code_usage", "在当前任务源码中执行受限 RE2 正则搜索，最多返回 10 个代码证据片段。", `{"keyword":{"type":"string","maxLength":128},"file_ext":{"type":"string","enum":[".java",".py",".php",".go",".js",".jsx",".ts",".tsx",".json",".xml",".gradle",".toml",".mod",".rs",".cs",".fs",".vb",".c",".cc",".cpp",".cxx",".h",".hpp",".cmake"]}}`, `["keyword"]`},
+		{"search_component_usage", "按组件 ID 检索生态对应源码；Rust 自动将包名连字符转为下划线，.NET 与 C/C++ 跳过测试目录。", `{"component_id":{"type":"integer","minimum":1}}`, `["component_id"]`},
 		{"search_java_code", "仅在 src/main/java 中搜索 Java 包、类或危险方法，跳过测试源码，返回最多 10 条带行号的证据。", `{"keyword":{"type":"string","maxLength":128},"max_results":{"type":"integer","minimum":1,"maximum":10}}`, `["keyword"]`},
 		{"search_java_config", "搜索 application 配置、web.xml、log4j2.xml 等 Java 配置中的功能启用证据。", `{"keyword":{"type":"string","maxLength":128},"max_results":{"type":"integer","minimum":1,"maximum":10}}`, `["keyword"]`},
 		{"read_manifest_snippet", "读取当前任务中指定依赖清单的受限片段。", `{"manifest_path":{"type":"string","maxLength":512}}`, `["manifest_path"]`},
@@ -107,6 +108,14 @@ func (t *ReadOnlyTools) Execute(ctx context.Context, name, arguments string) (in
 			return nil, fmt.Errorf("invalid RE2 expression: %w", err)
 		}
 		return t.searchCode(ctx, pattern, input.FileExt)
+	case "search_component_usage":
+		var input struct {
+			ComponentID int64 `json:"component_id"`
+		}
+		if err := json.Unmarshal([]byte(arguments), &input); err != nil {
+			return nil, errors.New("component_id must be a positive integer")
+		}
+		return t.searchComponentUsage(ctx, input.ComponentID)
 	case "search_java_code", "search_java_config":
 		var input struct {
 			Keyword    string `json:"keyword"`
@@ -140,7 +149,7 @@ func (t *ReadOnlyTools) Execute(ctx context.Context, name, arguments string) (in
 }
 
 func (t *ReadOnlyTools) searchCode(ctx context.Context, pattern *regexp.Regexp, extension string) (interface{}, error) {
-	allowed := map[string]bool{".java": true, ".py": true, ".php": true, ".go": true, ".js": true, ".jsx": true, ".ts": true, ".tsx": true, ".json": true, ".xml": true, ".gradle": true, ".toml": true, ".mod": true}
+	allowed := map[string]bool{".java": true, ".py": true, ".php": true, ".go": true, ".js": true, ".jsx": true, ".ts": true, ".tsx": true, ".json": true, ".xml": true, ".gradle": true, ".toml": true, ".mod": true, ".rs": true, ".cs": true, ".fs": true, ".vb": true, ".c": true, ".cc": true, ".cpp": true, ".cxx": true, ".h": true, ".hpp": true, ".cmake": true}
 	if extension != "" && !allowed[extension] {
 		return nil, errors.New("unsupported source file extension")
 	}
@@ -275,8 +284,10 @@ func (t *ReadOnlyTools) readManifest(manifestPath string) (interface{}, error) {
 		return nil, errors.New("invalid manifest path")
 	}
 	name := filepath.Base(manifestPath)
-	allowed := map[string]bool{"pom.xml": true, "build.gradle": true, "build.gradle.kts": true, "gradle.lockfile": true, "package.json": true, "package-lock.json": true, "yarn.lock": true, "pnpm-lock.yaml": true, "composer.json": true, "composer.lock": true, "go.mod": true, "pyproject.toml": true, "poetry.lock": true, "uv.lock": true, "Pipfile.lock": true}
-	if !allowed[name] && !(strings.HasPrefix(name, "requirements") && strings.HasSuffix(name, ".txt")) {
+	lowerName := strings.ToLower(name)
+	allowed := map[string]bool{"pom.xml": true, "build.gradle": true, "build.gradle.kts": true, "gradle.lockfile": true, "package.json": true, "package-lock.json": true, "yarn.lock": true, "pnpm-lock.yaml": true, "composer.json": true, "composer.lock": true, "go.mod": true, "pyproject.toml": true, "poetry.lock": true, "uv.lock": true, "Pipfile.lock": true, "cargo.toml": true, "cargo.lock": true, "packages.lock.json": true, "packages.config": true, "directory.build.props": true, "directory.packages.props": true, "vcpkg.json": true, "conan.lock": true, "conanfile.txt": true, "conanfile.py": true, "cmakelists.txt": true}
+	extension := strings.ToLower(filepath.Ext(name))
+	if !allowed[name] && !allowed[lowerName] && !(strings.HasPrefix(name, "requirements") && strings.HasSuffix(name, ".txt")) && !(strings.HasPrefix(lowerName, "packages.") && strings.HasSuffix(lowerName, ".lock.json")) && !map[string]bool{".csproj": true, ".fsproj": true, ".vbproj": true, ".props": true, ".cmake": true}[extension] {
 		return nil, errors.New("file is not a supported dependency manifest")
 	}
 	target := filepath.Join(t.workDir, filepath.FromSlash(manifestPath))

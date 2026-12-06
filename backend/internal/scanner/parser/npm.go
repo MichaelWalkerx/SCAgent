@@ -101,6 +101,7 @@ type npmLockPackage struct {
 	Name                 string            `json:"name"`
 	Version              string            `json:"version"`
 	License              interface{}       `json:"license"`
+	HasInstallScript     bool              `json:"hasInstallScript"`
 	Dependencies         map[string]string `json:"dependencies"`
 	DevDependencies      map[string]string `json:"devDependencies"`
 	OptionalDependencies map[string]string `json:"optionalDependencies"`
@@ -150,7 +151,9 @@ func parsePackageLock(data []byte) ([]Component, error) {
 					parent = rootPURL
 				}
 			}
-			components = append(components, npmComponent(name, pkg.Version, npmLicense(pkg.License), isDirect, parent, int16(strings.Count(path, "node_modules/"))))
+			component := npmComponent(name, pkg.Version, npmLicense(pkg.License), isDirect, parent, int16(strings.Count(path, "node_modules/")))
+			component.HasInstallScript = pkg.HasInstallScript
+			components = append(components, component)
 		}
 		return components, nil
 	}

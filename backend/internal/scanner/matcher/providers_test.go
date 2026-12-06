@@ -69,6 +69,10 @@ func TestGHSAQueryMapping(t *testing.T) {
 		if r.URL.Query().Get("ecosystem") != "pip" || r.URL.Query().Get("affects") != "django@4.2.7" {
 			t.Errorf("unexpected GHSA filters: %s", r.URL.RawQuery)
 		}
+		if r.URL.Query().Get("type") == "malware" {
+			_, _ = w.Write([]byte(`[]`))
+			return
+		}
 		_, _ = w.Write([]byte(`[{"ghsa_id":"GHSA-abcd-efgh-ijkl","cve_id":"CVE-2024-10001","summary":"Django issue","description":"Advisory details","severity":"high","cvss":{"score":8.1,"vector_string":"CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H"},"cwes":[{"cwe_id":"CWE-89"}],"vulnerabilities":[{"vulnerable_version_range":">= 4.2, < 4.2.8","first_patched_version":{"identifier":"4.2.8"}}]}]`))
 	}))
 	defer server.Close()
